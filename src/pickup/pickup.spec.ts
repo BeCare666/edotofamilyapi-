@@ -316,7 +316,7 @@ describe("Renvoi de l'e-mail de confirmation", () => {
     await svcFor({ email: 'pp-1@x.io', name: 'Pharmacie', role: 'super_pickuppoint', is_verified: 0 }).resendVerificationEmail('pp-1@x.io');
     expect(mailer).toHaveBeenCalledTimes(1);
     expect(mailer.mock.calls[0][0].subject).toContain('Point de Retrait');
-    expect(mailer.mock.calls[0][0].message).toContain('/verify-email?token=');
+    expect(mailer.mock.calls[0][0].message).toContain('/confirmation-email?token='); // page du site (23/11/2026)
   });
   it('déjà confirmé : réponse générique identique, aucun e-mail', async () => {
     const res = await svcFor({ email: 'ok-1@x.io', role: 'customer', is_verified: 1 }).resendVerificationEmail('ok-1@x.io');
@@ -386,7 +386,7 @@ describe('Validation admin : notification par e-mail', () => {
   it("renvoi du lien par l'admin : OK si non confirmé, 400 sinon", async () => {
     const pending = fakeDb(() => [{ id: 5, name: 'P', email: 'pp@x.io', role: 'super_pickuppoint', is_verified: 0 }]);
     await expect(new PickupAdminService(pending.db).resendVerification(5)).resolves.toEqual(expect.objectContaining({ success: true }));
-    expect(mailer.mock.calls[0][0].message).toContain('/verify-email?token=');
+    expect(mailer.mock.calls[0][0].message).toContain('/confirmation-email?token='); // page du site (23/11/2026)
     const verified = fakeDb(() => [{ id: 5, email: 'pp@x.io', role: 'super_pickuppoint', is_verified: 1 }]);
     await expect(new PickupAdminService(verified.db).resendVerification(5)).rejects.toBeInstanceOf(BadRequestException);
   });

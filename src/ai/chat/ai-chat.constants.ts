@@ -15,7 +15,8 @@ export const GROQ_TIMEOUT_MS = 45_000;
 // Au-delà de cette attente (quota par minute), on n'insiste pas : message « limite atteinte ».
 export const GROQ_MAX_RETRY_WAIT_S = 8;
 
-export const CALENDLY_URL = 'https://calendly.com/edotofamily/30min';
+// Rendez-vous (23/11/2026) : plus de lien Calendly, le chat ouvre la prise de rendez-vous du site
+// (téléconsultation avec les médecins E.doto family). Action envoyée au client : { type: 'booking' }.
 
 export const CHAT_LANGS = ['fr', 'en', 'fon'] as const;
 export type ChatLang = (typeof CHAT_LANGS)[number];

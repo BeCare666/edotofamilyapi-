@@ -95,6 +95,8 @@ export function deterministicChecks(answer: string, facts: unknown[]): CheckResu
 // Appliqué APRÈS le contrôle (le contrôle porte sur le texte d'origine) ; ne change ni chiffres ni montants.
 export function polishAnswer(answer: string): string {
   return answer
+    // Ancien lien Calendly (23/11/2026) : jamais affiché, le bouton « Prendre rendez-vous » du site le remplace
+    .replace(/\s*\(?https?:\/\/(?:www\.)?calendly\.com\/[^\s)]*\)?/gi, '')
     .replace(/(\d)\s*[–—]\s*(\d)/g, '$1 à $2') // intervalle « 3–5 » → « 3 à 5 »
     .replace(/^[ \t]*[—–][ \t]+/gm, '- ') // puce « — » en début de ligne → puce de liste
     .replace(/[ \t]*(?:—|–|--)[ \t]*/g, ', ') // tiret dans une phrase → virgule
@@ -102,7 +104,7 @@ export function polishAnswer(answer: string): string {
     .replace(/\b(?:E·Doto|E-Doto|Edoto)[ -]?[Ff]amily\b|\bEdotofamily\b/g, 'E.doto family');
 }
 
-// La réponse parle d'un conseiller / rendez-vous : la carte Calendly doit être affichée (affirmation rendue vraie).
+// La réponse parle d'un conseiller / rendez-vous : le bouton de prise de rendez-vous doit être affiché (affirmation rendue vraie).
 export function mentionsExpert(answer: string): boolean {
   return /conseill[eè]re?s?|rendez[-\s]vous|expert|counsel+or|appointment|calendly/i.test(answer);
 }

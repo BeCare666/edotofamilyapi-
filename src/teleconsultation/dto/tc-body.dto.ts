@@ -21,6 +21,8 @@ export class TcBookDto {
   @IsOptional() @IsScalar() phone?: string;
   @IsOptional() @IsScalar() reason?: string;
   @IsOptional() @IsScalar() contraception_request_id?: number;
+  // Téléconsultation payante (23/11/2026) : transaction FeexPay, vérifiée par le serveur
+  @IsOptional() @IsScalar() payment_reference?: string;
 }
 
 // Annulations (patient, médecin, admin)

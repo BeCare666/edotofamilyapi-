@@ -22,10 +22,11 @@ import {
   TotpCodeDto,
   TotpLoginDto,
   VerifyOtpDto,
+  VerifyEmailDto,
 } from './dto/create-auth.dto';
 import * as jwt from 'jsonwebtoken';
 import { Public } from './public.decorator';
-import { readEmailVerification } from './session';
+import { readEmailVerification, siteBaseUrl } from './session';
 import { realClientIp } from '../common/client-ip';
 @Controller()
 export class AuthController {
@@ -199,16 +200,37 @@ export class AuthController {
     return this.authService.meById(Number(req.user?.id));
   }
 
+  // Confirmation de l'adresse depuis la page /confirmation-email du site (23/11/2026)
+  @Public()
+  @Throttle(THROTTLE_SENSITIVE)
+  @Post('verify-email')
+  async confirmEmail(@Body() { token }: VerifyEmailDto) {
+    let email: string;
+    try {
+      // Audit 1.5 : seul un jeton émis pour ce lien (purpose 'verify-email') est accepté
+      email = readEmailVerification(String(token || ''));
+    } catch {
+      throw new HttpException(
+        { success: false, message: 'Ce lien de confirmation est invalide ou a expiré. Demandez-en un nouveau.' },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    await this.authService.verifyEmail(email);
+    return { success: true, message: 'Votre adresse e-mail est confirmée.' };
+  }
+
+  // Anciens liens (envoyés avant le 23/11/2026, ils pointaient vers l'API) : on confirme puis on renvoie
+  // toujours vers la page du site, jamais une réponse brute affichée sur Render.
   @Public()
   @Get('verify-email')
   async verifyEmail(@Query('token') token: string, @Res() res: Response) {
+    let statut = 'ok';
     try {
-      // Audit 1.5 : seul un jeton émis pour ce lien (purpose 'verify-email') est accepté
-      await this.authService.verifyEmail(readEmailVerification(token));
-      return res.redirect(`${process.env.FRONTEND_CALLBACK_URL}/login`);
-    } catch (err) {
-      return res.status(400).json({ message: 'Lien invalide ou expiré.' });
+      await this.authService.verifyEmail(readEmailVerification(String(token || '')));
+    } catch {
+      statut = 'invalide';
     }
+    return res.redirect(`${siteBaseUrl()}/confirmation-email?statut=${statut}`);
   }
   // c'est pour voir 
 

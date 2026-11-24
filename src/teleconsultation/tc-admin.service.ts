@@ -240,6 +240,7 @@ export class TcAdminService {
     const [[rows], [[c]]]: any = await Promise.all([
       this.pool.query(
         `SELECT a.id, a.reference, a.mode, a.status, a.patient_name, a.patient_email, a.patient_phone, a.reminder_error, a.cancel_reason, a.cancelled_by,
+                a.price, a.payment_reference, ${iso('a.paid_at')},
                 ${iso('a.starts_at')}, ${iso('a.ends_at')}, ${iso('a.reminder_email_at')}, ${iso('a.reminder_sms_at')},
                 d.name AS doctor_name, r.finalized_at, r.request_type, f.short_code, f.status AS referral_status, cc.name AS center_name
          FROM tc_appointments a JOIN tc_doctors d ON d.id = a.doctor_id

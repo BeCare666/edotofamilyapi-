@@ -48,6 +48,8 @@ export const SETTING_DEFS: SettingDef[] = [
   { key: 'tc.max_upcoming_per_patient', group: 'teleconsultation', label: 'Rendez-vous à venir par jeune', help: 'Évite les réservations en série.', type: 'int', min: 1, max: 10, fallback: () => 2 },
   { key: 'tc.reminder_minutes', group: 'teleconsultation', label: 'Rappel avant le début', help: 'E-mail ou SMS envoyé quand le rendez-vous commence dans moins de ce délai.', type: 'int', unit: 'minutes', min: 5, max: 60, fallback: () => 10, public: true },
   { key: 'tc.reminders_enabled', group: 'teleconsultation', label: 'Rappels envoyés', help: 'Coupés quoi qu’il arrive si TC_REMINDERS=off sur le serveur.', type: 'bool', fallback: () => true },
+  // Téléconsultation payante (23/11/2026, migration 031) : 0 = gratuite. Payée par FeexPay avant la réservation.
+  { key: 'tc.price_fcfa', group: 'teleconsultation', label: 'Prix d’une consultation', help: '0 = gratuite. Au-dessus de 0, le jeune paie par FeexPay (Mobile Money) avant que le rendez-vous soit réservé. Le nouveau prix s’applique aux prochaines réservations.', type: 'int', unit: 'FCFA', min: 0, max: 100000, fallback: () => 0, public: true },
   { key: 'tc.referral_ttl_days', group: 'teleconsultation', label: 'Validité du code QR d’orientation', help: 'S’applique aux nouveaux codes.', type: 'int', unit: 'jours', min: 7, max: 365, fallback: () => 90 },
   // Campagnes (campaign-otp-email.ts, campaign-guard.ts)
   { key: 'campaign.otp_ttl_hours', group: 'campaigns', label: 'Validité du code de retrait d’un kit', help: 'S’applique aux nouveaux codes ; annoncée dans l’e-mail.', type: 'int', unit: 'heures', min: 1, max: 168, fallback: () => 48 },

@@ -66,6 +66,12 @@ export class ResendVerificationDto {
   @IsOptional() @IsScalar() email: string;
 }
 
+// Lien de confirmation ouvert sur le site (23/11/2026)
+@StrictDto()
+export class VerifyEmailDto {
+  @IsOptional() @IsScalar() token: string;
+}
+
 @StrictDto()
 export class VerifyForgetPasswordDto {
   @IsOptional() @IsScalar() email: string;

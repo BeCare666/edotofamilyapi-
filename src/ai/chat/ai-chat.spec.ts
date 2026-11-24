@@ -189,7 +189,9 @@ describe('Réponse affichée : sans tirets, nom E.doto family', () => {
     expect(polishAnswer('Oui -- tout à fait.')).toBe('Oui, tout à fait.');
   });
   it('mots composés, montants et liens conservés ; nom harmonisé', () => {
-    expect(polishAnswer('Abomey-Calavi, 2 500 FCFA, e-mail, https://calendly.com/edotofamily/30min')).toBe('Abomey-Calavi, 2 500 FCFA, e-mail, https://calendly.com/edotofamily/30min');
+    expect(polishAnswer('Abomey-Calavi, 2 500 FCFA, e-mail')).toBe('Abomey-Calavi, 2 500 FCFA, e-mail');
+    // Lien Calendly retiré (23/11/2026)
+    expect(polishAnswer('Prenez rendez-vous (https://calendly.com/edotofamily/30min).')).toBe('Prenez rendez-vous.');
     expect(polishAnswer('Un conseiller Edotofamily ou E·Doto Family.')).toBe('Un conseiller E.doto family ou E.doto family.');
   });
 });

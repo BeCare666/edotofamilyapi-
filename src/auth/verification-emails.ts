@@ -30,7 +30,7 @@ export function buildCustomerVerificationEmail(verificationLink: string): string
       </div>
 
       <p style="color: #6B7280; font-size: 14px; line-height: 1.6; text-align: center;">
-        Ce lien expirera dans <strong>5 minutes</strong> pour des raisons de sécurité.  
+        Ce lien expirera dans <strong>24 heures</strong> pour des raisons de sécurité.  
         Si tu n’as pas créé de compte, ignore simplement cet e-mail.
       </p>
 
@@ -89,7 +89,7 @@ export function buildPickupVerificationEmail(name: string, verificationLink: str
       </div>
 
       <p style="color: #6B7280; font-size: 14px; line-height: 1.6; text-align: center;">
-        Ce lien est valable pendant <strong>5 minutes</strong>.  
+        Ce lien est valable pendant <strong>24 heures</strong>.  
         Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail.
       </p>
 

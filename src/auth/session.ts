@@ -51,7 +51,16 @@ export function sessionStart(payload: any): number {
 export const VERIFY_EMAIL_PURPOSE = 'verify-email';
 
 export function signEmailVerification(email: string): string {
-  return jwt.sign({ email, purpose: VERIFY_EMAIL_PURPOSE }, process.env.JWT_SECRET_KEY, { expiresIn: '5m' });
+  return jwt.sign({ email, purpose: VERIFY_EMAIL_PURPOSE }, process.env.JWT_SECRET_KEY, { expiresIn: '24h' });
+}
+
+// Lien de confirmation (23/11/2026) : il ouvre une page du site (message de confirmation),
+// plus jamais l'adresse de l'API sur Render. La page appelle ensuite POST /verify-email.
+export function siteBaseUrl(): string {
+  return (process.env.FRONTEND_CALLBACK_URL || 'https://edotofamily.vercel.app').replace(/\/+$/, '');
+}
+export function emailVerificationLink(email: string): string {
+  return `${siteBaseUrl()}/confirmation-email?token=${encodeURIComponent(signEmailVerification(email))}`;
 }
 
 // Renvoie l'e-mail du lien, ou lève une erreur si le jeton est invalide, expiré ou d'un autre usage

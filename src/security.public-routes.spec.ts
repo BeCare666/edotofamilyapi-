@@ -35,7 +35,7 @@ const PUBLIC_ROUTES = [
   'POST /token/device', 'POST /token/device/resend',
   'POST /forget-password',
   'POST /verify-forget-password-token', 'POST /reset-password', 'POST /resend-verification-email',
-  'GET /verify-email', 'POST /logout',
+  'GET /verify-email', 'POST /verify-email', 'POST /logout',
   'POST /ai/chat',
   // Notifications push (04/11/2026) : clé publique VAPID, nécessaire au navigateur pour s'abonner (non secrète)
   'GET /push/public-key',

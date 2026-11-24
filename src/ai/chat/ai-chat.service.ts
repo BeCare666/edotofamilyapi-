@@ -9,7 +9,6 @@ import {
   AI_CHAT_MODEL,
   AI_CHAT_PROVIDER,
   ALLOWED_WEB_DOMAINS,
-  CALENDLY_URL,
   ChatLang,
   GROQ_API_URL,
   GROQ_MAX_RETRY_WAIT_S,
@@ -56,7 +55,7 @@ class QuotaError extends Error {}
 interface RunState {
   status: ChatStatus;
   sources: Map<string, string>;
-  calendlyShown: boolean;
+  bookingShown: boolean;
   emergencyShown: boolean;
   referRequested: boolean;
   toolsCalled: string[];
@@ -124,7 +123,7 @@ export class AiChatService {
     const state: RunState = {
       status: 'answered',
       sources: new Map(),
-      calendlyShown: false,
+      bookingShown: false,
       emergencyShown: false,
       referRequested: false,
       toolsCalled: [],
@@ -163,7 +162,7 @@ export class AiChatService {
         state.status = 'quota';
         state.answer = QUOTA_MESSAGE[lang === 'en' ? 'en' : 'fr'];
         emit('text', { delta: state.answer });
-        this.showCalendly(emit, state);
+        this.showBooking(emit, state);
         emit('done', { status: state.status });
       } else {
         state.status = 'error';
@@ -212,7 +211,7 @@ export class AiChatService {
       if (state.campaigns.length) emit('action', { type: 'campaigns', items: state.campaigns });
     }
     // Toute mention d'un conseiller ou d'un rendez-vous s'accompagne de la vraie carte de rendez-vous.
-    if (state.referRequested || mentionsExpert(answer)) this.showCalendly(emit, state);
+    if (state.referRequested || mentionsExpert(answer)) this.showBooking(emit, state);
     if (state.referRequested && state.status === 'answered') state.status = 'referred';
   }
 
@@ -429,7 +428,7 @@ export class AiChatService {
         state.answer = REFER_MESSAGE[lang === 'en' ? 'en' : 'fr'];
         emit('text', { delta: state.answer });
         state.referRequested = true;
-        this.showCalendly(emit, state);
+        this.showBooking(emit, state);
         return null;
       }
       // Si un modèle a décliné en cours de réponse, seul le texte du modèle de secours compte.
@@ -509,15 +508,15 @@ export class AiChatService {
     }
   }
 
-  private showCalendly(emit: Emit, state: RunState) {
-    if (!state.calendlyShown) emit('action', { type: 'calendly', url: CALENDLY_URL });
-    state.calendlyShown = true;
+  private showBooking(emit: Emit, state: RunState) {
+    if (!state.bookingShown) emit('action', { type: 'booking' });
+    state.bookingShown = true;
   }
 
   private showEmergency(kind: EmergencyKind, lang: ChatLang, emit: Emit, state: RunState) {
     if (!state.emergencyShown) emit('action', { type: 'emergency', ...emergencyPayload(kind, lang) });
     state.emergencyShown = true;
-    state.calendlyShown = true; // la carte d'urgence contient déjà le lien de rendez-vous
+    state.bookingShown = true; // la carte d'urgence contient déjà le lien de rendez-vous
     state.status = 'emergency';
   }
 

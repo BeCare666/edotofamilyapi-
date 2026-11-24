@@ -9,7 +9,7 @@ import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { DatabaseService } from '../database/database.services';
 import { sendVerificationEmail } from '../auth/mailer';
-import { bumpTokenVersion, signEmailVerification } from '../auth/session';
+import { bumpTokenVersion, emailVerificationLink } from '../auth/session';
 import { escapeHtml, newInvitationToken, parseNewPassword, parseSponsorSignup, sha256 } from './sponsor-rules';
 import { safeError } from '../common/request-log';
 import { recordConsent, requireConsent } from '../users/consent';
@@ -207,7 +207,7 @@ export class SponsorAccountService {
     let emailSent = true;
     try {
       // Audit 3.8 : e-mail vérifié obligatoire pour un sponsor ; le lien confirme puis mène à la connexion
-      const link = `${process.env.BASE_URL}/verify-email?token=${signEmailVerification(input.email)}`;
+      const link = emailVerificationLink(input.email);
       await sendVerificationEmail({
         email: input.email,
         subject: 'Bienvenue dans votre espace sponsor E.doto family',

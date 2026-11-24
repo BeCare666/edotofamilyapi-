@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { checkPassword, cleanBirthDate, cleanEmail, cleanName, cleanOrgName, cleanSex } from '../common/field-rules';
 import * as bcrypt from 'bcrypt';
-import { bumpTokenVersion, isBlocked, sessionStart, signEmailVerification, signSession } from './session';
+import { bumpTokenVersion, isBlocked, sessionStart, emailVerificationLink, signSession } from './session';
 import {
   AuthResponse,
   ChangePasswordDto,
@@ -76,10 +76,9 @@ export const EMAIL_NOT_VERIFIED = "Confirmez d'abord votre adresse e-mail : util
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const lastResendAt = new Map<string, number>();
 
-// Lien de confirmation : même jeton que l'inscription (JWT { email }, 5 minutes)
+// Lien de confirmation : même jeton que l'inscription (JWT { email }, 24 heures depuis le 23/11/2026)
 export async function sendVerificationLink(user: { email: string; name?: string; role?: string }) {
-  const verificationToken = signEmailVerification(user.email);
-  const verificationLink = `${process.env.BASE_URL}/verify-email?token=${verificationToken}`;
+  const verificationLink = emailVerificationLink(user.email);
   const isPickup = user.role === 'super_pickuppoint';
   await sendVerificationEmail({
     email: user.email,
@@ -156,11 +155,8 @@ export class AuthService {
       throw new ForbiddenException('Cet utilisateur existe déjà.');
     }
 
-    // Générer le token de vérification 
-    const verificationToken = signEmailVerification(email);
-
-    // Lien de vérification
-    const verificationLink = `${process.env.BASE_URL}/verify-email?token=${verificationToken}`;
+    // Lien de vérification (page du site, 23/11/2026)
+    const verificationLink = emailVerificationLink(email);
 
     // Décision B2 (a) du 24/09/2026 : le compte est enregistré AVANT l'envoi de l'e-mail
     // (plus d'e-mail envoyé pour un compte qui n'a pas pu être créé).
@@ -232,11 +228,8 @@ export class AuthService {
     // Hash du mot de passe.
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Génération du token
-    const verificationToken = signEmailVerification(email);
-
-    // Lien de vérification
-    const verificationLink = `${process.env.BASE_URL}/verify-email?token=${verificationToken}`;
+    // Lien de vérification (page du site, 23/11/2026)
+    const verificationLink = emailVerificationLink(email);
 
     // Envoi de l'e-mail adapté aux points de retrait
     try {
@@ -341,8 +334,8 @@ export class AuthService {
 
   async verifyEmail(email: string): Promise<void> {
     await this.DatabaseService.query(
-      'UPDATE users SET is_verified = ? WHERE email = ?',
-      [true, email]
+      'UPDATE users SET is_verified = 1, email_verified = 1, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE email = ?',
+      [email]
     );
   }
   async login(email: string, password: string, device?: string): Promise<AuthResponse> {

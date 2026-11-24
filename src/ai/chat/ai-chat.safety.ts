@@ -1,4 +1,4 @@
-import { CALENDLY_URL, ChatLang, EMERGENCY_CONTACTS } from './ai-chat.constants';
+import { ChatLang, EMERGENCY_CONTACTS } from './ai-chat.constants';
 
 export type EmergencyKind = 'suicide' | 'violence' | 'medical';
 
@@ -51,7 +51,6 @@ export function emergencyPayload(kind: EmergencyKind, lang: ChatLang) {
     kind,
     message: MESSAGES[l][kind],
     contacts: EMERGENCY_CONTACTS,
-    calendlyUrl: CALENDLY_URL,
   };
 }
 

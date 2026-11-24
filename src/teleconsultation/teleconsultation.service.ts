@@ -13,6 +13,7 @@ import { DatabaseService } from '../database/database.services';
 import { ageOn, checkPassword, cleanPhone } from '../common/field-rules';
 import { HEALTH_FIELDS, openFields, openHealth, sealHealth } from '../common/health-crypto';
 import { logHealthAccess } from '../common/health-access';
+import { fetchFeexPayTransaction, paymentRefused } from '../payment-intent/feexpay-verify';
 import {
   APPOINTMENT_STATUS_LABEL,
   INVITATION_TTL_DAYS,
@@ -223,7 +224,7 @@ export class TeleconsultationService {
     return u;
   }
 
-  async book(userId: number, body: any) {
+  private async prepareBooking(userId: number, body: any) {
     const user = await this.patient(userId);
     if (user.role !== 'customer') {
       throw new ForbiddenException('Les rendez-vous se prennent avec un compte jeune (client) E.doto family.');
@@ -276,6 +277,51 @@ export class TeleconsultationService {
     );
     const load = new Map<number, number>(loads.map((r: any) => [Number(r.doctor_id), num(r.n)]));
     free.sort((a, b) => (load.get(Number(a.id)) ?? 0) - (load.get(Number(b.id)) ?? 0) || Number(a.id) - Number(b.id));
+    return { user, mode, start, phone, reason, creq, free, price: this.consultationPrice() };
+  }
+
+  /**
+   * Téléconsultation payante (23/11/2026) : prix réglé par le super admin (tc.price_fcfa, 0 = gratuite).
+   * Le site appelle d'abord POST appointments/check (créneau encore libre, règles respectées, prix),
+   * fait payer par FeexPay, puis réserve en envoyant la référence de la transaction : le serveur la vérifie
+   * chez FeexPay (statut et montant) avant d'enregistrer. Si le créneau est pris entre-temps, la transaction
+   * n'est pas consommée : le jeune choisit une autre heure sans repayer.
+   */
+  consultationPrice(): number {
+    return Math.max(0, setting('tc.price_fcfa') || 0);
+  }
+
+  async checkBooking(userId: number, body: any) {
+    const prep = await this.prepareBooking(userId, body);
+    return { available: true, price: prep.price, currency: 'FCFA', doctors: prep.free.length };
+  }
+
+  private async paymentAlreadyUsed(ref: string): Promise<boolean> {
+    const [[a]]: any = await this.pool.query('SELECT id FROM tc_appointments WHERE payment_reference = ? LIMIT 1', [ref]);
+    if (a) return true;
+    const [[o]]: any = await this.pool
+      .query('SELECT id FROM payment_intents WHERE feexpay_reference = ? LIMIT 1', [ref])
+      .catch(() => [[null]]);
+    return Boolean(o);
+  }
+
+  /** Paiement FeexPay accepté pour une consultation au prix demandé, sinon exception (402, 409, 503) */
+  private async verifyConsultationPayment(reference: unknown, price: number): Promise<string> {
+    const ref = String(reference ?? '').trim();
+    if (!ref) throw paymentRefused(`Cette consultation coûte ${price.toLocaleString('fr-FR')} FCFA : réglez-la pour confirmer le rendez-vous.`);
+    const tx = await fetchFeexPayTransaction(ref);
+    if (tx.status === 'PENDING') throw paymentRefused('Paiement en cours de confirmation chez FeexPay : réessayez dans un instant.');
+    if (tx.status !== 'SUCCESSFUL' && tx.status !== 'SUCCESS') throw paymentRefused('Paiement non confirmé par FeexPay.');
+    if (tx.reference && tx.reference !== ref) throw paymentRefused('Référence de paiement incohérente.');
+    if (!Number.isFinite(tx.amount) || tx.amount < price) throw paymentRefused('Le montant payé ne couvre pas le prix de la consultation.');
+    if (await this.paymentAlreadyUsed(ref)) throw new ConflictException('Ce paiement a déjà servi pour un autre rendez-vous ou une commande.');
+    return ref;
+  }
+
+  async book(userId: number, body: any) {
+    const prep = await this.prepareBooking(userId, body);
+    const { user, mode, start, phone, reason, creq, free, price } = prep;
+    const paymentRef = price > 0 ? await this.verifyConsultationPayment(body?.payment_reference, price) : null;
 
     for (const doctor of free) {
       const minutes = Number(doctor.slot_minutes) || setting('tc.default_slot_minutes');
@@ -285,9 +331,9 @@ export class TeleconsultationService {
       try {
         const [res]: any = await this.pool.query(
           `INSERT INTO tc_appointments (reference, doctor_id, patient_user_id, mode, starts_at, ends_at, status, slot_lock,
-             patient_name, patient_email, patient_phone, reason, room)
-           VALUES (?, ?, ?, ?, ?, ?, 'booked', 1, ?, ?, ?, ?, ?)`,
-          [reference, doctor.id, userId, mode, utcSql(start), utcSql(end), user.name, user.email, phone, reason, room],
+             patient_name, patient_email, patient_phone, reason, room, price, payment_reference, paid_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'booked', 1, ?, ?, ?, ?, ?, ?, ?, ${paymentRef ? 'UTC_TIMESTAMP()' : 'NULL'})`,
+          [reference, doctor.id, userId, mode, utcSql(start), utcSql(end), user.name, user.email, phone, reason, room, paymentRef ? price : 0, paymentRef],
         );
         const appt: ApptMail = {
           reference,
@@ -322,13 +368,22 @@ export class TeleconsultationService {
           room_url: room ? jitsiUrl(room) : null,
           phone,
           email: user.email,
+          price: paymentRef ? price : 0,
+          paid: Boolean(paymentRef),
         };
       } catch (e: any) {
+        if (e?.code === 'ER_DUP_ENTRY' && /payment_ref/i.test(String(e?.message))) {
+          throw new ConflictException('Ce paiement a déjà servi pour un autre rendez-vous.');
+        }
         if (e?.code === 'ER_DUP_ENTRY') continue; // pris entre-temps chez ce médecin : médecin suivant
         throw e;
       }
     }
-    throw new ConflictException('Ce créneau vient d’être réservé. Choisissez une autre heure.');
+    throw new ConflictException(
+      paymentRef
+        ? 'Ce créneau vient d’être réservé. Votre paiement est bien reçu et reste valable : choisissez une autre heure.'
+        : 'Ce créneau vient d’être réservé. Choisissez une autre heure.',
+    );
   }
 
   private async notifyBooked(id: number, appt: ApptMail, doctorId: number) {
@@ -367,12 +422,15 @@ export class TeleconsultationService {
       can_cancel: forPatient && a.status === 'booked' && now < start,
       is_live: a.status === 'booked' && now >= start - 5 * 60000 && now <= end,
       has_report: Boolean(a.finalized_at),
+      // Téléconsultation payante (23/11/2026)
+      price: Number(a.price) || 0,
+      paid: Boolean(a.paid_at),
     };
   }
 
   async myAppointments(userId: number) {
     const [rows]: any = await this.pool.query(
-      `SELECT a.id, a.reference, a.mode, a.status, a.reason, a.patient_phone, a.room, ${iso('a.starts_at')}, ${iso('a.ends_at')},
+      `SELECT a.id, a.reference, a.mode, a.status, a.reason, a.patient_phone, a.room, a.price, a.paid_at, ${iso('a.starts_at')}, ${iso('a.ends_at')},
               d.name AS doctor_name, d.title AS doctor_title, r.finalized_at
        FROM tc_appointments a JOIN tc_doctors d ON d.id = a.doctor_id
        LEFT JOIN tc_reports r ON r.appointment_id = a.id
@@ -402,7 +460,14 @@ export class TeleconsultationService {
     mail(a.doctor_email, `Rendez-vous annulé : ${a.reference}`, cancellationEmail(this.toMail(a), true, reason)).catch((e) =>
       console.error('[téléconsultation] e-mail d’annulation :', e?.message),
     );
-    return { success: true, message: 'Rendez-vous annulé.' };
+    // Consultation payée (23/11/2026) : le remboursement passe par l'équipe (pas de remboursement automatique FeexPay)
+    const paid = Boolean(a.paid_at) && Number(a.price) > 0;
+    return {
+      success: true,
+      message: paid
+        ? 'Rendez-vous annulé. Pour le remboursement de votre consultation, contactez l’équipe E.doto family avec la référence ' + a.reference + '.'
+        : 'Rendez-vous annulé.',
+    };
   }
 
   private async appointmentMail(id: number) {

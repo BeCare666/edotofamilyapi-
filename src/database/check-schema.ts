@@ -60,6 +60,9 @@ const EXPECTED: { table: string; column?: string; migration: string }[] = [
   { table: 'campaign_registrations', column: 'available_notified_at', migration: '030' },
   { table: 'pickup_open_days', migration: '030' },
   { table: 'pickup_closures', migration: '030' },
+  { table: 'tc_appointments', column: 'price', migration: '031' },
+  { table: 'tc_appointments', column: 'payment_reference', migration: '031' },
+  { table: 'tc_appointments', column: 'paid_at', migration: '031' },
 ];
 
 async function main() {

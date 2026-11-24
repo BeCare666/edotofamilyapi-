@@ -69,6 +69,15 @@ export class TcPatientController {
     return this.tc.book(Number(req.user.id), body);
   }
 
+  // Avant le paiement (23/11/2026) : créneau encore libre, règles respectées, prix de la consultation
+  @Post('appointments/check')
+  check(@Req() req: any, @Body() body: TcBookDto) {
+    if (!allowAttempt(`tc-check:${req.user.id}`, 30, 60 * 60 * 1000)) {
+      throw new HttpException('Trop de tentatives. Réessayez dans une heure.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    return this.tc.checkBooking(Number(req.user.id), body);
+  }
+
   @Get('appointments')
   appointments(@Req() req: any) {
     return this.tc.myAppointments(Number(req.user.id));
