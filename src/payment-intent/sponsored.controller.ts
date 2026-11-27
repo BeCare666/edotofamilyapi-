@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { IsOptional } from 'class-validator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Public } from '../auth/public.decorator';
 import { DatabaseService } from '../database/database.services';
 import { IsScalar, StrictDto } from '../common/strict-body';
 import { pickupCityOf } from '../campaigns/pickup-city';
@@ -27,6 +28,8 @@ export class SponsoredController {
     return this.db.getPool();
   }
 
+  // Public : badges « Offert par … » visibles sans compte (aucune donnée personnelle)
+  @Public()
   @Get('products')
   async products() {
     const [rows]: any = await this.pool.query(

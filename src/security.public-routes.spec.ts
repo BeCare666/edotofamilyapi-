@@ -43,6 +43,8 @@ const PUBLIC_ROUTES = [
   'GET /popular-products', 'GET /top-rate-product', 'GET /category-wise-product',
   'GET /campaigns/active', 'GET /campaigns/upcoming', 'GET /campaigns/:id', 'GET /campaigns/:id/stats',
   'GET /campaigns/active/count',
+  // Produits offerts par une campagne (27/11/2026) : liste publique pour les badges de la boutique
+  'GET /sponsored/products',
   'GET /categories', 'GET /categories/:param',
   'GET /souscategories', 'GET /souscategories/:param', 'GET /souscategories/bycategory',
   'GET /types', 'GET /types/:slug', 'GET /tags', 'GET /tags/:param',
