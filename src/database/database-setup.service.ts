@@ -120,7 +120,9 @@ export class DatabaseSetupService implements OnModuleInit {
       // Tournées de retrait 09 h / 17 h et jours d'ouverture des points (12/11/2026)
       '030_pickup_rounds.sql',
       // Téléconsultation payante par consultation (23/11/2026)
-      '031_tc_payment.sql'
+      '031_tc_payment.sql',
+      // Produits et téléconsultations financés par une campagne (26/11/2026)
+      '032_sponsored_products_tc.sql'
     ];
 
     // Bilan final (07/10/2026) : une migration en échec ne doit plus passer inaperçue

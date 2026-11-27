@@ -25,6 +25,11 @@ export class CampaignInputDto {
   @IsOptional() @IsScalar() target_sex?: string;
   @IsOptional() @IsScalar() target_age_min?: number | null;
   @IsOptional() @IsScalar() target_age_max?: number | null;
+  // Produit existant et téléconsultations financés (26/11/2026)
+  @IsOptional() @IsScalar() funded_product_id?: number | null;
+  @IsOptional() @IsScalar() funded_product_qty?: number;
+  @IsOptional() @IsScalar() funded_tc_qty?: number;
+  @IsOptional() @IsScalar() funded_tc_city_only?: boolean;
   // Création depuis une demande de campagne validée
   @IsOptional() @IsScalar() proposal_id?: number;
 }

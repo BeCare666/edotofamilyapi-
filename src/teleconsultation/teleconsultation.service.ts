@@ -14,6 +14,7 @@ import { ageOn, checkPassword, cleanPhone } from '../common/field-rules';
 import { HEALTH_FIELDS, openFields, openHealth, sealHealth } from '../common/health-crypto';
 import { logHealthAccess } from '../common/health-access';
 import { fetchFeexPayTransaction, paymentRefused } from '../payment-intent/feexpay-verify';
+import { checkFunding, offeredBy, TC_COUNTS_SQL } from '../campaigns/sponsored-rules';
 import {
   APPOINTMENT_STATUS_LABEL,
   INVITATION_TTL_DAYS,
@@ -277,7 +278,18 @@ export class TeleconsultationService {
     );
     const load = new Map<number, number>(loads.map((r: any) => [Number(r.doctor_id), num(r.n)]));
     free.sort((a, b) => (load.get(Number(a.id)) ?? 0) - (load.get(Number(b.id)) ?? 0) || Number(a.id) - Number(b.id));
-    return { user, mode, start, phone, reason, creq, free, price: this.consultationPrice() };
+    // Consultation offerte par une campagne (26/11/2026, migration 032) : prix 0 si la personne est ciblée
+    // et qu'il reste des consultations financées ; le rendez-vous garde le lien vers la campagne.
+    let price = this.consultationPrice();
+    let funded: { campaign_id: number; offered_by: string } | null = null;
+    if (price > 0) {
+      const check = await checkFunding(this.pool, 'tc', userId, null, { lat: body?.lat, lng: body?.lng });
+      if (check.eligible) {
+        price = 0;
+        funded = { campaign_id: check.offer.campaign_id, offered_by: offeredBy(check.offer.sponsors) };
+      }
+    }
+    return { user, mode, start, phone, reason, creq, free, price, funded };
   }
 
   /**
@@ -293,7 +305,7 @@ export class TeleconsultationService {
 
   async checkBooking(userId: number, body: any) {
     const prep = await this.prepareBooking(userId, body);
-    return { available: true, price: prep.price, currency: 'FCFA', doctors: prep.free.length };
+    return { available: true, price: prep.price, currency: 'FCFA', doctors: prep.free.length, offered_by: prep.funded?.offered_by ?? null };
   }
 
   private async paymentAlreadyUsed(ref: string): Promise<boolean> {
@@ -320,8 +332,19 @@ export class TeleconsultationService {
 
   async book(userId: number, body: any) {
     const prep = await this.prepareBooking(userId, body);
-    const { user, mode, start, phone, reason, creq, free, price } = prep;
+    const { user, mode, start, phone, reason, creq, free, price, funded } = prep;
     const paymentRef = price > 0 ? await this.verifyConsultationPayment(body?.payment_reference, price) : null;
+    // Dernier contrôle juste avant l'enregistrement : il reste une consultation financée
+    if (funded) {
+      const [[c]]: any = await this.pool.query(
+        `SELECT c.funded_tc_qty - (SELECT COUNT(*) FROM tc_appointments a WHERE a.funded_campaign_id = c.id AND ${TC_COUNTS_SQL}) AS remaining
+         FROM campaigns c WHERE c.id = ?`,
+        [funded.campaign_id],
+      );
+      if (!c || Number(c.remaining) <= 0) {
+        throw new ConflictException('Les consultations offertes viennent d’être toutes attribuées. Réessayez : le prix normal s’appliquera.');
+      }
+    }
 
     for (const doctor of free) {
       const minutes = Number(doctor.slot_minutes) || setting('tc.default_slot_minutes');
@@ -331,9 +354,10 @@ export class TeleconsultationService {
       try {
         const [res]: any = await this.pool.query(
           `INSERT INTO tc_appointments (reference, doctor_id, patient_user_id, mode, starts_at, ends_at, status, slot_lock,
-             patient_name, patient_email, patient_phone, reason, room, price, payment_reference, paid_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'booked', 1, ?, ?, ?, ?, ?, ?, ?, ${paymentRef ? 'UTC_TIMESTAMP()' : 'NULL'})`,
-          [reference, doctor.id, userId, mode, utcSql(start), utcSql(end), user.name, user.email, phone, reason, room, paymentRef ? price : 0, paymentRef],
+             patient_name, patient_email, patient_phone, reason, room, price, payment_reference, paid_at, funded_campaign_id)
+           VALUES (?, ?, ?, ?, ?, ?, 'booked', 1, ?, ?, ?, ?, ?, ?, ?, ${paymentRef ? 'UTC_TIMESTAMP()' : 'NULL'}, ?)`,
+          [reference, doctor.id, userId, mode, utcSql(start), utcSql(end), user.name, user.email, phone, reason, room, paymentRef ? price : 0, paymentRef,
+            funded?.campaign_id ?? null],
         );
         const appt: ApptMail = {
           reference,
@@ -370,6 +394,7 @@ export class TeleconsultationService {
           email: user.email,
           price: paymentRef ? price : 0,
           paid: Boolean(paymentRef),
+          offered_by: funded?.offered_by ?? null,
         };
       } catch (e: any) {
         if (e?.code === 'ER_DUP_ENTRY' && /payment_ref/i.test(String(e?.message))) {

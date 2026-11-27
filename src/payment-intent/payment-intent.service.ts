@@ -257,6 +257,80 @@ export class PaymentIntentService {
 
 
 
+  /**
+   * Produit offert par une campagne (26/11/2026, migration 032) : la commande est déjà créée à 0 FCFA
+   * (prix réel conservé dans order_children, donc boutique créditée et commission du point de retrait calculées
+   * comme pour une commande payée). Mêmes suites qu'un paiement FeexPay confirmé : trace de paiement « sponsor »,
+   * code de retrait valable à partir de la tournée, e-mail, statut « en cours », facture, notification.
+   * Si l'e-mail ne part pas, rien n'est validé : la commande est annulée et l'unité reste disponible.
+   */
+  async completeSponsoredOrder(orderId: number) {
+    const conn = await this.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [orderRows] = await conn.query<RowDataPacket[]>(`SELECT * FROM orders WHERE id = ? LIMIT 1`, [orderId]);
+      const order = orderRows[0];
+      if (!order || !order.funded_campaign_id) throw new Error('Commande offerte introuvable');
+
+      const [insert] = await conn.query<ResultSetHeader>(
+        `INSERT INTO payment_intents
+       (order_id, tracking_number, payment_gateway, status, total_amount, currency, payment_intent_info, feexpay_reference, created_at, updated_at)
+       VALUES (?, ?, 'sponsor', 'payment-success', 0, 'XOF', ?, NULL, NOW(), NOW())`,
+        [orderId, order.tracking_number, JSON.stringify({ campaign_id: Number(order.funded_campaign_id) })],
+      );
+
+      const otp = randomInt(100000, 1000000).toString();
+      const ttlHours = setting('order.pickup_otp_ttl_hours');
+      const availableAt = order.pickup_point_id ? await availabilityAt(conn, order.pickup_point_id) : null;
+      const expiresAt = availableAt ? codeExpiry(availableAt, ttlHours) : new Date(Date.now() + ttlHours * 3600000);
+      await conn.query(
+        `UPDATE orders SET otp_code=?, otp_used=0, otp_attempts=0, otp_expires_at=?, available_at=?, available_notified_at=NULL, updated_at=NOW() WHERE id=?`,
+        [otp, expiresAt, availableAt, orderId],
+      );
+      let availability: PickupAvailability | null = null;
+      if (availableAt) {
+        const [pointRows] = await conn.query<RowDataPacket[]>(`SELECT name FROM users WHERE id=? LIMIT 1`, [order.pickup_point_id]);
+        availability = { pointName: pointRows[0]?.name ?? '', ...formatRound(availableAt) };
+      }
+      const [userRows] = await conn.query<RowDataPacket[]>(`SELECT email FROM users WHERE id=? LIMIT 1`, [order.customer_id]);
+      if (!userRows[0]) throw new Error('Customer not found');
+      await sendVerificationEmail({
+        email: userRows[0].email,
+        subject: PICKUP_OTP_EMAIL_SUBJECT,
+        message: buildPickupOtpEmail(order.tracking_number, otp, availability, expiresAt),
+      });
+
+      await conn.query(
+        `UPDATE orders SET order_status='order-processing', payment_status='payment-success', updated_at=NOW() WHERE id=?`,
+        [orderId],
+      );
+      await conn.query(
+        `UPDATE order_children SET order_status='order-processing', payment_status='payment-success', updated_at=NOW() WHERE order_id=?`,
+        [orderId],
+      );
+      await this.updateWallets(orderId, conn);
+      await this.generateInvoices(orderId, conn);
+      await conn.commit();
+
+      void pushToOrderCustomer(
+        this.pool,
+        orderId,
+        availability ? PUSH.orderAvailableAt(orderId, availability.day, availability.hour) : PUSH.orderPaid(orderId),
+      );
+      return { orderId, paymentIntentId: insert.insertId, available_at: availableAt, otp_expires_at: expiresAt };
+    } catch (err) {
+      try { await conn.rollback(); } catch { }
+      // Rien n'est validé : l'unité financée est libérée
+      await this.pool.query(
+        `UPDATE orders SET order_status='order-cancelled', payment_status='payment-failed', updated_at=NOW() WHERE id=? AND payment_status <> 'payment-success'`,
+        [orderId],
+      ).catch(() => undefined);
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
   // ---------------------------
   // Mise à jour wallets
   private async updateWallets(orderId: number, conn: any) {

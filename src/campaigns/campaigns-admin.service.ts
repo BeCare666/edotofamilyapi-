@@ -16,6 +16,7 @@ import {
 } from './campaign-rules';
 import { campaignExtraColumns, decorateCampaign, isoDates } from './campaign-sql';
 import { SponsorProposalsService, assertProposalCanLink, markProposalCreated } from '../sponsors/sponsor-proposals.service';
+import { assertFundedProduct } from './sponsored-rules';
 import { safeError } from '../common/request-log';
 
 const NOT_SET = 'Non renseignée';
@@ -261,11 +262,14 @@ export class CampaignsAdminService {
     const { id, notify } = await this.withTransaction(async (conn) => {
       if (proposalId) await assertProposalCanLink(conn, proposalId, input.sponsors.map((s) => s.sponsor_id));
       const info = await this.loadSponsors(conn, input);
+      await assertFundedProduct(conn, input.funding);
       const [res]: any = await conn.query(
-        `INSERT INTO campaigns (title, description, image_url, location, date_start, date_end, objective_kits, target_sex, target_age_min, target_age_max)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO campaigns (title, description, image_url, location, date_start, date_end, objective_kits, target_sex, target_age_min, target_age_max,
+           funded_product_id, funded_product_qty, funded_tc_qty, funded_tc_city_only)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [input.title, input.description, input.image_url, input.cities.join(', '), input.date_start, input.date_end, input.objective_kits,
-          input.target.target_sex, input.target.target_age_min, input.target.target_age_max],
+          input.target.target_sex, input.target.target_age_min, input.target.target_age_max,
+          input.funding.funded_product_id, input.funding.funded_product_qty, input.funding.funded_tc_qty, input.funding.funded_tc_city_only ? 1 : 0],
       );
       const campaignId = Number(res.insertId);
       for (const city of input.cities) {
@@ -286,13 +290,15 @@ export class CampaignsAdminService {
       const [exists]: any = await conn.query(`SELECT id FROM campaigns WHERE id = ? LIMIT 1`, [id]);
       if (!exists[0]) throw new NotFoundException('Campagne introuvable.');
       const info = await this.loadSponsors(conn, input);
+      await assertFundedProduct(conn, input.funding);
 
       await conn.query(
         `UPDATE campaigns SET title = ?, description = ?, image_url = ?, location = ?, date_start = ?, date_end = ?, objective_kits = ?,
-           target_sex = ?, target_age_min = ?, target_age_max = ?
+           target_sex = ?, target_age_min = ?, target_age_max = ?, funded_product_id = ?, funded_product_qty = ?, funded_tc_qty = ?, funded_tc_city_only = ?
          WHERE id = ?`,
         [input.title, input.description, input.image_url, input.cities.join(', '), input.date_start, input.date_end, input.objective_kits,
-          input.target.target_sex, input.target.target_age_min, input.target.target_age_max, id],
+          input.target.target_sex, input.target.target_age_min, input.target.target_age_max,
+          input.funding.funded_product_id, input.funding.funded_product_qty, input.funding.funded_tc_qty, input.funding.funded_tc_city_only ? 1 : 0, id],
       );
 
       // Villes : on retire celles qui ne sont plus dans la liste, on ajoute les nouvelles

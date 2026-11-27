@@ -39,7 +39,13 @@ export class SponsorSpaceService {
               (SELECT COUNT(*) FROM campaign_registrations r WHERE r.campaign_id = c.id) AS registrations,
               (SELECT COUNT(*) FROM campaign_registrations r WHERE r.campaign_id = c.id AND r.otp_used = 1) AS validated,
               (SELECT COUNT(*) FROM campaign_registrations r WHERE r.campaign_id = c.id AND r.picked_up = 1) AS withdrawn,
-              (SELECT er.status FROM sponsor_export_requests er WHERE er.campaign_id = c.id AND er.sponsor_id = cs.sponsor_id) AS export_status
+              (SELECT er.status FROM sponsor_export_requests er WHERE er.campaign_id = c.id AND er.sponsor_id = cs.sponsor_id) AS export_status,
+              c.funded_product_id, c.funded_product_qty, c.funded_tc_qty, c.funded_tc_city_only,
+              (SELECT p.name FROM products p WHERE p.id = c.funded_product_id) AS funded_product_name,
+              (SELECT COUNT(*) FROM orders o WHERE o.funded_campaign_id = c.id AND o.order_status NOT IN ('order-cancelled', 'order-failed', 'order-refunded')) AS funded_product_used,
+              (SELECT COUNT(*) FROM orders o WHERE o.funded_campaign_id = c.id AND (o.otp_used = 1 OR o.order_status = 'order-completed')) AS funded_product_withdrawn,
+              (SELECT COUNT(*) FROM tc_appointments a WHERE a.funded_campaign_id = c.id AND a.status <> 'cancelled') AS funded_tc_used,
+              (SELECT COUNT(*) FROM tc_appointments a WHERE a.funded_campaign_id = c.id AND a.status = 'completed') AS funded_tc_done
        FROM campaign_sponsors cs JOIN campaigns c ON c.id = cs.campaign_id
        WHERE cs.sponsor_id = ? ${campaignId ? 'AND c.id = ?' : ''}
        ORDER BY c.date_start DESC, c.id DESC`,
@@ -60,6 +66,21 @@ export class SponsorSpaceService {
       validated: Number(r.validated) || 0,
       withdrawn: Number(r.withdrawn) || 0,
       export_status: r.export_status ?? null,
+      // Produit et téléconsultations financés (26/11/2026) : nombres seulement, jamais de nom ni de motif (APDP)
+      funded: {
+        product: r.funded_product_id ? {
+          name: r.funded_product_name || 'Produit',
+          quantity: Number(r.funded_product_qty) || 0,
+          attributed: Number(r.funded_product_used) || 0,
+          withdrawn: Number(r.funded_product_withdrawn) || 0,
+        } : null,
+        teleconsultation: Number(r.funded_tc_qty) > 0 ? {
+          quantity: Number(r.funded_tc_qty) || 0,
+          booked: Number(r.funded_tc_used) || 0,
+          completed: Number(r.funded_tc_done) || 0,
+          city_only: Number(r.funded_tc_city_only) === 1,
+        } : null,
+      },
     }));
   }
 

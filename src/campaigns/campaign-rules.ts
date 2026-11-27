@@ -57,6 +57,32 @@ export interface CampaignInput {
   sponsors: { sponsor_id: number; amount: number }[];
   // Public ciblé (16/10/2026) : sexe et tranche d'âge
   target: Target;
+  // Financement d'un produit existant et de téléconsultations (26/11/2026) ; 0 = rien de financé
+  funding: Funding;
+}
+
+export type Funding = { funded_product_id: number | null; funded_product_qty: number; funded_tc_qty: number; funded_tc_city_only: boolean };
+export const MAX_FUNDED_QTY = 1_000_000;
+
+// Lecture du formulaire : produit facultatif (avec son nombre d'unités), téléconsultations facultatives.
+// L'existence du produit est vérifiée par le service (base de données).
+export function parseFunding(body: any): Funding {
+  const rawId = body?.funded_product_id;
+  const productId = rawId === undefined || rawId === null || rawId === '' ? null : Number(rawId);
+  if (productId !== null && (!Number.isInteger(productId) || productId <= 0)) throw new BadRequestException('Produit financé invalide.');
+  const qty = (v: any, label: string) => {
+    if (v === undefined || v === null || v === '') return 0;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > MAX_FUNDED_QTY) throw new BadRequestException(`${label} invalide.`);
+    return n;
+  };
+  const productQty = qty(body?.funded_product_qty, "Nombre d'unités du produit financé");
+  const tcQty = qty(body?.funded_tc_qty, 'Nombre de téléconsultations financées');
+  if (productId !== null && productQty < 1) throw new BadRequestException("Indiquez le nombre d'unités du produit financé.");
+  if (productId === null && productQty > 0) throw new BadRequestException('Choisissez le produit financé.');
+  // Téléconsultations : réservées aux villes de la campagne si le sponsor le décide (sinon ouvertes à tous)
+  const cityOnly = body?.funded_tc_city_only === true || body?.funded_tc_city_only === 1 || body?.funded_tc_city_only === '1' || body?.funded_tc_city_only === 'true';
+  return { funded_product_id: productId, funded_product_qty: productId === null ? 0 : productQty, funded_tc_qty: tcQty, funded_tc_city_only: tcQty > 0 && cityOnly };
 }
 
 function isValidDate(s: any): s is string {
@@ -121,6 +147,7 @@ export function parseCampaignInput(body: any): CampaignInput {
     cities,
     sponsors,
     target: cleanTarget(body),
+    funding: parseFunding(body),
   };
 }
 

@@ -75,7 +75,8 @@ describe('Admin : création / modification / suppression', () => {
     expect(res.id).toBe(55);
     const ins = calls.find((c) => c.sql.startsWith('INSERT INTO campaigns'));
     // + public ciblé (16/10/2026) : sans champ envoyé = les deux sexes, sans limite d'âge
-    expect(ins.params).toEqual(['Campagne test', null, null, 'Cotonou, Porto-Novo', '2026-10-01', '2026-10-31', 100, 'all', null, null]);
+    // + produit et téléconsultations financés (26/11/2026) : rien d'envoyé = rien de financé
+    expect(ins.params).toEqual(['Campagne test', null, null, 'Cotonou, Porto-Novo', '2026-10-01', '2026-10-31', 100, 'all', null, null, null, 0, 0, 0]);
     expect(calls.filter((c) => c.sql.startsWith('INSERT INTO campaign_locations')).map((c) => c.params)).toEqual([[55, 'Cotonou'], [55, 'Porto-Novo']]);
     const link = calls.find((c) => c.sql.startsWith('INSERT INTO campaign_sponsors'));
     expect(link.params.slice(0, 5)).toEqual([55, 7, 'ONG A', 'a@ong.org', 50000]);
