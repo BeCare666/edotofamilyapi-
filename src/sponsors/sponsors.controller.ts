@@ -1,4 +1,8 @@
-import { Body, Controller, Delete, Get, HttpException, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpException, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { FILE_CEILING_BYTES } from '../platform-settings/platform-settings.store';
+import { SponsorLogoService } from './sponsor-logo.service';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -14,7 +18,9 @@ import { THROTTLE_SENSITIVE } from '../common/client-throttler.guard';
 import { clientIp } from '../ai/chat/ai-chat.rate-limit';
 import { Public } from '../auth/public.decorator';
 import { realClientIp } from '../common/client-ip';
-import { AdminDecisionDto, SponsorInvitationAcceptDto, SponsorProfileDto, SponsorProposalDto, SponsorSignupDto } from './dto/sponsor-body.dto';
+import { AdminDecisionDto, SponsorInvitationAcceptDto, SponsorProfileDto, SponsorProposalDto, SponsorSignupDto, SponsorVisibilityDto } from './dto/sponsor-body.dto';
+
+const LOGO_UPLOAD = FileInterceptor('logo', { storage: memoryStorage(), limits: { fileSize: FILE_CEILING_BYTES, files: 1 } });
 import { SensitiveAction } from '../auth/step-up';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -62,6 +68,7 @@ export class SponsorSpaceController {
     private readonly space: SponsorSpaceService,
     private readonly live: SponsorLiveService,
     private readonly proposals: SponsorProposalsService,
+    private readonly logos: SponsorLogoService,
   ) { }
 
   private sponsor(req: any) {
@@ -148,6 +155,23 @@ export class SponsorSpaceController {
     return this.space.updateProfile((await this.sponsor(req)).id, body);
   }
 
+  // ---- Nom et logo sur les campagnes publiques (01/12/2026)
+  @Post('logo')
+  @UseInterceptors(LOGO_UPLOAD)
+  async uploadLogo(@Req() req: any, @UploadedFile() file: Express.Multer.File) {
+    return this.logos.setLogo((await this.sponsor(req)).id, file);
+  }
+
+  @Delete('logo')
+  async removeLogo(@Req() req: any) {
+    return this.logos.removeLogo((await this.sponsor(req)).id);
+  }
+
+  @Patch('visibility')
+  async visibility(@Req() req: any, @Body() body: SponsorVisibilityDto) {
+    return this.logos.setVisibility((await this.sponsor(req)).id, body?.show_publicly);
+  }
+
   // ---- Demandes de campagne
   // ?status=pending|approved|rejected|created&q=&city=&from=&to=&sort=recent|oldest|start|kits|budget
   @Get('proposals')
@@ -185,7 +209,25 @@ export class SponsorsAdminController {
     private readonly accounts: SponsorAccountService,
     private readonly exportsAdmin: SponsorExportsAdminService,
     private readonly proposals: SponsorProposalsService,
+    private readonly logos: SponsorLogoService,
   ) { }
+
+  // ---- Logo et visibilité d'un sponsor, y compris sans compte (01/12/2026)
+  @Post('sponsors/:id/logo')
+  @UseInterceptors(LOGO_UPLOAD)
+  uploadLogo(@Param('id', ParseIntPipe) id: number, @UploadedFile() file: Express.Multer.File) {
+    return this.logos.setLogo(id, file);
+  }
+
+  @Delete('sponsors/:id/logo')
+  removeLogo(@Param('id', ParseIntPipe) id: number) {
+    return this.logos.removeLogo(id);
+  }
+
+  @Patch('sponsors/:id/visibility')
+  visibility(@Param('id', ParseIntPipe) id: number, @Body() body: SponsorVisibilityDto) {
+    return this.logos.setVisibility(id, body?.show_publicly);
+  }
 
   // ---- Demandes de campagne des sponsors (15/10/2026)
   // ?status=&q=&city=&sponsor=&from=&to=&sort=&page=&limit=

@@ -74,7 +74,7 @@ describe('Inscription libre d’un sponsor', () => {
     expect(user.params[2]).not.toBe('Motdepasse1'); // mot de passe haché
     const sponsor = calls.find((c) => c.sql.startsWith('INSERT INTO sponsors'));
     expect(sponsor.sql).toContain('self_registered');
-    expect(sponsor.params).toEqual(['Fondation Test', 'contact@fondation.test', 91, 'Awa Test', '+2290197000000']);
+    expect(sponsor.params).toEqual(['Fondation Test', 'contact@fondation.test', 91, 'Awa Test', '+2290197000000', 1]); // 1 = nom et logo affichés (case cochée par défaut, 01/12/2026)
     expect(mailer).toHaveBeenCalledTimes(1);
   });
 

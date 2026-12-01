@@ -146,7 +146,8 @@ describe('Espace sponsor : périmètre et export', () => {
     });
     const a: any = await svc.analytics(3, 7);
     const regQuery = calls.find((c) => c.sql.includes('FROM campaign_registrations r LEFT JOIN users pc'));
-    expect(regQuery.sql).not.toMatch(/full_name|email/);
+    // Colonnes lues : aucun nom ni e-mail (l'e-mail sert seulement à la jointure pour le sexe et l'âge, 01/12/2026)
+    expect(regQuery.sql.split('FROM ')[0]).not.toMatch(/full_name|email/);
     expect(a.indicators.average_delay_days).toBe(2);
     expect(a.by_city.map((g: any) => g.label)).toEqual(['Cotonou', 'Non renseignée']);
     expect(a.prediction.available).toBe(false);

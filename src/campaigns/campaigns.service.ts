@@ -9,6 +9,7 @@ import { buildCampaignOtpEmail, CAMPAIGN_OTP_EMAIL_SUBJECT } from './campaign-ot
 import { statusSql } from './campaign-rules';
 import { KIT_AMOUNT_SQL } from '../commissions/commission-rules';
 import { campaignExtraColumns, decorateCampaign } from './campaign-sql';
+import { PublicSponsor, groupPublicSponsors, publicSponsorsSql, toPublicCampaign } from './public-sponsors';
 import { ALREADY_REGISTERED_MESSAGE, SAME_DEVICE_MESSAGE, GuardKey, buildGuardKeys, guardMessage } from './campaign-guard';
 import { dailySeries, daysBetween, todayBenin } from '../sponsors/sponsor-rules';
 import { readTarget, targetLabel, targetMismatch } from './campaign-target';
@@ -31,7 +32,17 @@ export class CampaignsService {
       `SELECT c.*, ${campaignExtraColumns('c')} FROM campaigns c WHERE ${where} ORDER BY ${order}`,
       params,
     );
-    return rows.map((r) => decorateCampaign(r));
+    const list = rows.map((r) => decorateCampaign(r));
+    // Sponsors visibles (nom et logo, classés par montant) ; budget retiré (01/12/2026)
+    let sponsors = new Map<number, PublicSponsor[]>();
+    if (list.length) {
+      const [sp]: [RowDataPacket[], any] = await this.databaseService.getPool().query(
+        publicSponsorsSql(list.length),
+        list.map((c) => c.id),
+      );
+      sponsors = groupPublicSponsors(sp);
+    }
+    return list.map((c) => toPublicCampaign(c, sponsors));
   }
 
   async getActiveCampaign() {

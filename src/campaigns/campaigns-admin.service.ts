@@ -33,7 +33,7 @@ export class CampaignsAdminService {
   // =========================
   async listSponsors() {
     const [rows]: any = await this.db.getPool().query(
-      `SELECT s.id, s.name, s.email, s.created_at, s.invited_at, s.activated_at, s.contact_name, s.phone, s.self_registered,
+      `SELECT s.id, s.name, s.email, s.created_at, s.invited_at, s.activated_at, s.contact_name, s.phone, s.self_registered, s.logo_url, s.show_publicly,
               (SELECT COUNT(*) FROM campaign_sponsors cs WHERE cs.sponsor_id = s.id) AS campaigns_count,
               (SELECT COUNT(*) FROM sponsor_campaign_proposals p WHERE p.sponsor_id = s.id) AS proposals_count,
               (SELECT COUNT(*) FROM sponsor_campaign_proposals p WHERE p.sponsor_id = s.id AND p.status = 'pending') AS proposals_pending,
@@ -57,6 +57,9 @@ export class CampaignsAdminService {
       self_registered: Number(r.self_registered) === 1,
       proposals_count: Number(r.proposals_count) || 0,
       proposals_pending: Number(r.proposals_pending) || 0,
+      // Nom et logo sur les campagnes publiques (01/12/2026)
+      logo_url: r.logo_url ?? null,
+      show_publicly: Number(r.show_publicly) === 1,
     }));
   }
 
@@ -65,7 +68,8 @@ export class CampaignsAdminService {
     const pool = this.db.getPool();
     const [existing]: any = await pool.query(`SELECT id FROM sponsors WHERE email = ? LIMIT 1`, [email]);
     if (existing[0]) throw new ConflictException('Un sponsor existe déjà avec cet e-mail.');
-    const [res]: any = await pool.query(`INSERT INTO sponsors (name, email) VALUES (?, ?)`, [name, email]);
+    // Nom et logo sur les campagnes : affichés par défaut pour un nouveau sponsor (01/12/2026)
+    const [res]: any = await pool.query(`INSERT INTO sponsors (name, email, show_publicly) VALUES (?, ?, 1)`, [name, email]);
     return { id: res.insertId, name, email };
   }
 
@@ -163,7 +167,8 @@ export class CampaignsAdminService {
     const campaign = await this.loadCampaign(id);
     const [[sponsors], [registrations]]: any = await Promise.all([
       pool.query(
-        `SELECT cs.sponsor_id, COALESCE(s.name, cs.name) AS name, COALESCE(s.email, cs.email) AS email, cs.amount
+        `SELECT cs.sponsor_id, COALESCE(s.name, cs.name) AS name, COALESCE(s.email, cs.email) AS email, cs.amount,
+                COALESCE(s.show_publicly, 0) AS show_publicly
          FROM campaign_sponsors cs LEFT JOIN sponsors s ON s.id = cs.sponsor_id
          WHERE cs.campaign_id = ? ORDER BY name ASC`,
         [id],
@@ -186,7 +191,7 @@ export class CampaignsAdminService {
     }));
     return {
       ...campaign,
-      sponsors: sponsors.map((s: any) => ({ ...s, sponsor_id: s.sponsor_id === null ? null : Number(s.sponsor_id), amount: Number(s.amount) })),
+      sponsors: sponsors.map((s: any) => ({ ...s, sponsor_id: s.sponsor_id === null ? null : Number(s.sponsor_id), amount: Number(s.amount), show_publicly: Number(s.show_publicly) === 1 })),
       registrations: regs,
       stats: {
         by_pickup_point: groupStats(regs, (r) => r.pickup_center_name || `Point ${r.pickup_center}`),

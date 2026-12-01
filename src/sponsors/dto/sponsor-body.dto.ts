@@ -14,6 +14,8 @@ export class SponsorSignupDto {
   @IsOptional() @IsScalar() password: string;
   // Consentement à la collecte et au transfert (APDP, point b, 30/10/2026) : true obligatoire
   @IsOptional() @IsScalar() consent: boolean;
+  // Nom et logo sur les campagnes (01/12/2026) : case cochée par défaut
+  @IsOptional() @IsScalar() show_publicly?: boolean;
 }
 
 // Site sponsor/activation.js
@@ -47,4 +49,10 @@ export class SponsorProposalDto {
 export class AdminDecisionDto {
   @IsOptional() @IsScalar() note?: string;
   @IsOptional() @IsScalar() reason?: string;
+}
+
+// Site sponsor-dashboard (Mon organisation) et admin sponsors : nom et logo sur les campagnes (01/12/2026)
+@StrictDto()
+export class SponsorVisibilityDto {
+  @IsOptional() @IsScalar() show_publicly: boolean;
 }

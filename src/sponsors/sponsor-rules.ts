@@ -191,3 +191,46 @@ export function allowAttempt(key: string, max: number, windowMs: number, now = D
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
   return true;
 }
+
+// Répartition par sexe et par tranche d'âge (01/12/2026) : comptes seulement, jamais croisés avec la
+// ville ou le point de retrait (un petit groupe ne doit pas désigner une personne). Âge au jour de
+// l'inscription (heure du Bénin). Tranches choisies par l'équipe technique, à confirmer.
+export const AGE_BANDS: { label: string; min: number; max: number | null }[] = [
+  { label: '10 à 14 ans', min: 10, max: 14 },
+  { label: '15 à 19 ans', min: 15, max: 19 },
+  { label: '20 à 24 ans', min: 20, max: 24 },
+  { label: '25 à 29 ans', min: 25, max: 29 },
+  { label: '30 ans et plus', min: 30, max: null },
+];
+export const NOT_PROVIDED = 'Non renseigné';
+const SEX_LABELS: Record<string, string> = { female: 'Féminin', male: 'Masculin' };
+
+export function ageBandOf(birthDate: string | null | undefined, day: string): string {
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return NOT_PROVIDED;
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [y, m, d] = day.split('-').map(Number);
+  const age = y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+  const band = AGE_BANDS.find((b) => age >= b.min && (b.max === null || age <= b.max));
+  return band ? band.label : NOT_PROVIDED;
+}
+
+type Person = { sex?: string | null; birth_date?: string | null; created_day: string; picked_up: boolean };
+type Bucket = { label: string; registrations: number; withdrawn: number };
+
+// Toujours toutes les catégories, dans un ordre fixe (même vides), pour des graphiques comparables
+export function demographics(people: Person[]): { by_sex: Bucket[]; by_age: Bucket[] } {
+  const make = (labels: string[]) => new Map(labels.map((l) => [l, { label: l, registrations: 0, withdrawn: 0 }]));
+  const sex = make([SEX_LABELS.female, SEX_LABELS.male, NOT_PROVIDED]);
+  const age = make([...AGE_BANDS.map((b) => b.label), NOT_PROVIDED]);
+  for (const p of people) {
+    const s = sex.get(SEX_LABELS[String(p.sex)] ?? NOT_PROVIDED)!;
+    const a = age.get(ageBandOf(p.birth_date ?? null, p.created_day))!;
+    for (const b of [s, a]) {
+      b.registrations++;
+      if (p.picked_up) b.withdrawn++;
+    }
+  }
+  // « Non renseigné » n'apparaît que s'il compte au moins une personne
+  const out = (m: Map<string, Bucket>) => [...m.values()].filter((b) => b.label !== NOT_PROVIDED || b.registrations > 0);
+  return { by_sex: out(sex), by_age: out(age) };
+}

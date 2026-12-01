@@ -69,6 +69,9 @@ const EXPECTED: { table: string; column?: string; migration: string }[] = [
   { table: 'campaigns', column: 'funded_tc_city_only', migration: '032' },
   { table: 'orders', column: 'funded_campaign_id', migration: '032' },
   { table: 'tc_appointments', column: 'funded_campaign_id', migration: '032' },
+  { table: 'sponsors', column: 'show_publicly', migration: '033' },
+  { table: 'sponsors', column: 'logo_url', migration: '033' },
+  { table: 'sponsors', column: 'logo_key', migration: '033' },
 ];
 
 async function main() {

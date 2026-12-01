@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { DatabaseService } from '../database/database.services';
 import { CampaignsAdminService } from '../campaigns/campaigns-admin.service';
 import { statusSql, toIsoDate } from '../campaigns/campaign-rules';
-import { PROPOSAL_LABELS, beninMonth, dailySeries, daysBetween, lastMonths, parseSponsorProfile, prediction, todayBenin } from './sponsor-rules';
+import { PROPOSAL_LABELS, beninMonth, demographics, dailySeries, daysBetween, lastMonths, parseSponsorProfile, prediction, todayBenin } from './sponsor-rules';
 
 // Espace sponsor : uniquement les campagnes que le sponsor soutient (campaign_sponsors.sponsor_id),
 // uniquement des chiffres et graphiques (aucune donnée nominative), export après validation de l'admin.
@@ -20,13 +20,15 @@ export class SponsorSpaceService {
   // Fiche sponsor du compte connecté (l'identifiant vient du jeton, jamais de la requête)
   async sponsorFor(userId: number) {
     const [[s]]: any = await this.db.getPool().query(
-      `SELECT id, name, email, contact_name, phone, self_registered, DATE_FORMAT(created_at, '${UTC_FMT}') AS created_at FROM sponsors WHERE user_id = ? LIMIT 1`,
+      `SELECT id, name, email, contact_name, phone, self_registered, logo_url, show_publicly, DATE_FORMAT(created_at, '${UTC_FMT}') AS created_at FROM sponsors WHERE user_id = ? LIMIT 1`,
       [userId],
     );
     if (!s) throw new ForbiddenException('Aucun espace sponsor rattaché à ce compte.');
     return {
       id: Number(s.id), name: s.name, email: s.email, contact_name: s.contact_name ?? null, phone: s.phone ?? null,
-      self_registered: Number(s.self_registered) === 1, created_at: s.created_at ? `${String(s.created_at).replace(' ', 'T')}Z` : null,
+      self_registered: Number(s.self_registered) === 1,
+      logo_url: s.logo_url ?? null, show_publicly: Number(s.show_publicly) === 1,
+      created_at: s.created_at ? `${String(s.created_at).replace(' ', 'T')}Z` : null,
     };
   }
 
@@ -161,8 +163,11 @@ export class SponsorSpaceService {
     const c = await this.ownCampaign(sponsorId, campaignId);
     const [regs]: any = await this.db.getPool().query(
       `SELECT DATE_FORMAT(r.created_at, '${UTC_FMT}') AS created, DATE_FORMAT(r.picked_up_at, '${UTC_FMT}') AS picked,
-              r.picked_up, r.otp_used, r.city, pc.name AS point_name
+              r.picked_up, r.otp_used, r.city, pc.name AS point_name,
+              DATE_FORMAT(DATE_ADD(r.created_at, INTERVAL 1 HOUR), '%Y-%m-%d') AS created_day,
+              u.sex, DATE_FORMAT(u.birth_date, '%Y-%m-%d') AS birth_date
        FROM campaign_registrations r LEFT JOIN users pc ON CAST(pc.id AS CHAR) = r.pickup_center
+       LEFT JOIN users u ON u.email = r.email
        WHERE r.campaign_id = ?`,
       [campaignId],
     );
@@ -204,6 +209,8 @@ export class SponsorSpaceService {
       daily: dailySeries(c.date_start, c.date_end, today, regs.map((r: any) => r.created), withdrawnRows.map((r: any) => r.picked)),
       by_city: group((r) => r.city || 'Non renseignée'),
       by_pickup_point: group((r) => r.point_name || 'Point inconnu'),
+      // Sexe et tranche d'âge (01/12/2026), comptes seulement
+      ...demographics(regs.map((r: any) => ({ sex: r.sex, birth_date: r.birth_date, created_day: r.created_day, picked_up: Number(r.picked_up) === 1 }))),
       prediction: prediction({ status: c.status, dateStart: c.date_start, dateEnd: c.date_end, today, withdrawn: c.withdrawn, objective: c.objective_kits }),
     };
   }

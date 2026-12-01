@@ -10,6 +10,7 @@ import { randomBytes } from 'crypto';
 import { DatabaseService } from '../database/database.services';
 import { sendVerificationEmail } from '../auth/mailer';
 import { bumpTokenVersion, emailVerificationLink } from '../auth/session';
+import { parseVisibility } from './sponsor-logo.service';
 import { escapeHtml, newInvitationToken, parseNewPassword, parseSponsorSignup, sha256 } from './sponsor-rules';
 import { safeError } from '../common/request-log';
 import { recordConsent, requireConsent } from '../users/consent';
@@ -161,6 +162,8 @@ export class SponsorAccountService {
     // Consentement à la collecte et au transfert (APDP, point b, 30/10/2026) : obligatoire, preuve enregistrée
     requireConsent(body);
     const input = parseSponsorSignup(body);
+    // Nom et logo sur les campagnes (01/12/2026) : case cochée par défaut
+    const showPublicly = body?.show_publicly === undefined ? true : parseVisibility(body.show_publicly);
     const pool: any = this.db.getPool();
     const [[user]]: any = await pool.query(`SELECT id, role FROM users WHERE email = ? LIMIT 1`, [input.email]);
     if (user) {
@@ -188,8 +191,8 @@ export class SponsorAccountService {
         [input.organization, input.email, hash],
       );
       await conn.query(
-        `INSERT INTO sponsors (name, email, user_id, contact_name, phone, self_registered, activated_at) VALUES (?, ?, ?, ?, ?, 1, NOW())`,
-        [input.organization, input.email, Number(u.insertId), input.contactName, input.phone],
+        `INSERT INTO sponsors (name, email, user_id, contact_name, phone, self_registered, activated_at, show_publicly) VALUES (?, ?, ?, ?, ?, 1, NOW(), ?)`,
+        [input.organization, input.email, Number(u.insertId), input.contactName, input.phone, showPublicly ? 1 : 0],
       );
       await conn.commit();
       userId = Number(u.insertId);
