@@ -124,7 +124,9 @@ export class DatabaseSetupService implements OnModuleInit {
       // Produits et téléconsultations financés par une campagne (26/11/2026)
       '032_sponsored_products_tc.sql',
       // Nom et logo des sponsors sur les campagnes publiques (01/12/2026)
-      '033_sponsor_visibility.sql'
+      '033_sponsor_visibility.sql',
+      // Image du hero de l'accueil, ordinateur et téléphone (02/12/2026)
+      '034_site_hero.sql'
     ];
 
     // Bilan final (07/10/2026) : une migration en échec ne doit plus passer inaperçue
