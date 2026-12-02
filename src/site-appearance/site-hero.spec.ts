@@ -56,6 +56,15 @@ describe('Image du hero : envoi et retrait', () => {
     expect(res.desktop_url).toBe('https://res.cloudinary.com/x/new.png');
   });
 
+  it('table absente (migration 034 non lancée) : message clair, pas d’erreur 500, rien envoyé', async () => {
+    SiteHeroService.uploader = jest.fn();
+    const err = Object.assign(new Error("Table 'test.site_hero' doesn't exist"), { code: 'ER_NO_SUCH_TABLE' });
+    const svc = new SiteHeroService({ getPool: () => ({ query: async () => { throw err; } }) } as any);
+    await expect(svc.setImage('desktop', file(), 1)).rejects.toThrow(/migration 034/);
+    await expect(svc.removeImage('mobile', 1)).rejects.toThrow(/migration 034/);
+    expect(SiteHeroService.uploader).not.toHaveBeenCalled();
+  });
+
   it('retrait : colonne vidée (image d’origine), ancienne supprimée', async () => {
     SiteHeroService.destroyer = jest.fn(async () => undefined);
     const f = fakeDb();

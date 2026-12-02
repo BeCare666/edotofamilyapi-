@@ -17,7 +17,7 @@ import { PHOTO_TYPES, isRealImage } from '../users/profile-photo.controller';
  * (admin → Paramètres → Simples), lue par le site (components/home/vitrine/HeroVitrine.tsx).
  * Deux images : « desktop » (ordinateur, à partir de 1024 px) et « mobile » (téléphone et tablette).
  * Image vide = image d'origine du site. Même contrôle que le logo sponsor : JPEG, PNG ou WebP,
- * contenu réel vérifié, taille réglée par files.photo_max_mb ; image entière, réduite à 2400 px au plus.
+ * contenu réel vérifié, taille réglée par files.attachment_max_mb ; image entière, réduite à 2400 px au plus.
  */
 export const HERO_SLOTS = ['desktop', 'mobile'] as const;
 export type HeroSlot = (typeof HERO_SLOTS)[number];
@@ -80,9 +80,17 @@ export class SiteHeroService {
     }
   }
 
+  // Les migrations ne tournent pas au démarrage (npm run db:setup) : table absente = message clair plutôt qu'une erreur 500
   private async currentKey(slot: HeroSlot): Promise<string | null> {
-    const [rows]: any = await this.db.getPool().query(`SELECT ${slot}_key AS k FROM site_hero WHERE id = 1 LIMIT 1`);
-    return rows?.[0]?.k ?? null;
+    try {
+      const [rows]: any = await this.db.getPool().query(`SELECT ${slot}_key AS k FROM site_hero WHERE id = 1 LIMIT 1`);
+      return rows?.[0]?.k ?? null;
+    } catch (e: any) {
+      if (e?.code === 'ER_NO_SUCH_TABLE' || /doesn't exist/i.test(e?.message || '')) {
+        throw new BadRequestException("Base de données à mettre à jour : lancez la migration 034 (npm run db:setup) dans l'API.");
+      }
+      throw e;
+    }
   }
 
   // L'ancienne image est supprimée de Cloudinary sans bloquer si la suppression échoue
@@ -102,7 +110,8 @@ export class SiteHeroService {
   async setImage(rawSlot: unknown, file: Express.Multer.File | undefined, adminId: number) {
     const slot = parseSlot(rawSlot);
     if (!file) throw new BadRequestException('Choisissez une image.');
-    const maxMb = setting('files.photo_max_mb');
+    // Fichier envoyé depuis l'admin : même limite que les autres fichiers de l'admin (5 Mo par défaut, réglable)
+    const maxMb = setting('files.attachment_max_mb');
     if (file.size > maxMb * 1024 * 1024) throw new BadRequestException(`Image trop lourde : ${maxMb} Mo au maximum.`);
     if (!PHOTO_TYPES.includes(file.mimetype) || !isRealImage(file.buffer)) {
       throw new BadRequestException('Format non accepté : choisissez une image JPEG, PNG ou WebP.');

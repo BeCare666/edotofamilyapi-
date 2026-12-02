@@ -72,6 +72,7 @@ const EXPECTED: { table: string; column?: string; migration: string }[] = [
   { table: 'sponsors', column: 'show_publicly', migration: '033' },
   { table: 'sponsors', column: 'logo_url', migration: '033' },
   { table: 'sponsors', column: 'logo_key', migration: '033' },
+  { table: 'site_hero', migration: '034' },
 ];
 
 async function main() {
