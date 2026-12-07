@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req, UseGuards } from '
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles, SUPER_ADMIN } from '../auth/roles.decorator';
+import { SensitiveAction } from '../auth/step-up';
 import { CommissionsService } from './commissions.service';
 import { ApplyCommissionDto } from './dto/apply-commission.dto';
 import { CreatePayoutDto } from './payouts';
@@ -19,6 +20,7 @@ export class CommissionsController {
   }
 
   // Versements aux points de retrait (B7) ; body { pickup_point_id, amount, method, reference?, note?, paid_at? }
+  @SensitiveAction() // 07/12/2026 : code redemandé, comme pour le paiement d'un retrait (withdrawals.ts)
   @Post('payouts')
   addPayout(@Req() req: any, @Body() body: CreatePayoutDto) {
     return this.commissions.addPayout(body, Number(req.user?.id));

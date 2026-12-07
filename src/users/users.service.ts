@@ -440,6 +440,8 @@ async getUserFacets(role?: string) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
 
+    await this.assertNotLastSuperAdmin(id);
+
     // Notifications push et rappel contraception du compte (migration 028, 04/11/2026)
     await pool.query('DELETE FROM push_subscriptions WHERE user_id = ?', [id]);
     // Choix par sujet (migration 029, 05/11/2026) ; table absente avant db:setup : ignoré
@@ -459,9 +461,28 @@ async getUserFacets(role?: string) {
     return this.setActive(id, true);
   }
 
+  /**
+   * Dernier super admin (07/12/2026, rapports/PROPOSITION_ROLES_ADMIN.md) : ni bloqué ni supprimé, sinon plus
+   * personne n'administre la plateforme. Seuls comptent les autres comptes qui peuvent se connecter
+   * (actifs, e-mail confirmé).
+   */
+  private async assertNotLastSuperAdmin(id: number): Promise<void> {
+    const pool = this.DatabaseService.getPool();
+    const [target]: any = await pool.query('SELECT role FROM users WHERE id = ?', [id]);
+    if (target?.[0]?.role !== 'super_admin') return;
+    const [others]: any = await pool.query(
+      `SELECT COUNT(*) AS n FROM users
+       WHERE role = 'super_admin' AND id <> ? AND COALESCE(is_active, 1) = 1 AND is_verified = 1`,
+      [id],
+    );
+    if (Number(others?.[0]?.n) > 0) return;
+    throw new BadRequestException("C'est le dernier super admin actif : ajoutez-en un autre avant de bloquer ou supprimer ce compte.");
+  }
+
   private async setActive(id: number, active: boolean): Promise<User> {
     const pool = this.DatabaseService.getPool();
     await this.findOne(id);
+    if (!active) await this.assertNotLastSuperAdmin(id);
     await pool.query('UPDATE users SET is_active = ? WHERE id = ?', [active ? 1 : 0, id]);
     // Audit 1.5 : blocage ou déblocage → les jetons émis avant ne valent plus
     await bumpTokenVersion(pool, 'id = ?', [id]);

@@ -348,7 +348,11 @@ export class ContraceptionService {
     ]);
     const byStatus = new Map(counts.map((c: any) => [c.status, num(c.n)]));
     return {
-      data: rows.map((r: any) => this.presentRequest(r)),
+      // Liste sans les notes de santé (07/12/2026) : elles ne sortent qu'à l'ouverture d'une fiche, qui est journalisée
+      data: rows.map((r: any) => {
+        const { youth_note, admin_note, refuse_reason, conclusion_note, outcome_note, ...row } = this.presentRequest(r);
+        return row;
+      }),
       facets: {
         total: counts.reduce((a: number, c: any) => a + num(c.n), 0),
         statuses: REQUEST_STATUSES.map((k) => ({ value: k, label: STATUS_LABEL[k], count: byStatus.get(k) ?? 0 })),
