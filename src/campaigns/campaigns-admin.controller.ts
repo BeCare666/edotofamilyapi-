@@ -7,6 +7,7 @@ import { CampaignsAdminService } from './campaigns-admin.service';
 import { CampaignRequestsService } from './campaign-requests.service';
 import { CampaignInputDto, CreateSponsorDto } from './dto/campaign-body.dto';
 import { SensitiveAction } from '../auth/step-up';
+import { Access } from '../auth/access';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -17,7 +18,7 @@ function sendFile(res: Response, file: { filename: string; buffer: Buffer }) {
   res.end(file.buffer);
 }
 
-// Gestion des campagnes et des sponsors : super_admin uniquement
+// Campagnes et sponsors : super_admin uniquement ; demandes de kit : aussi l'équipe qui a l'accès
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(SUPER_ADMIN)
 @Controller('admin')
@@ -55,21 +56,25 @@ export class CampaignsAdminController {
   }
 
   // Demandes de kit : à traiter / traitées (kit emballé) / retirées — filtres réels
+  @Access('kit_requests', 'view')
   @Get('campaign-requests')
   listRequests(@Query() q: any) {
     return this.requests.list(q);
   }
 
+  @Access('kit_requests', 'view')
   @Get('campaign-requests/facets')
   requestFacets(@Query() q: any) {
     return this.requests.facets(q);
   }
 
+  @Access('kit_requests', 'manage')
   @Patch('campaign-requests/:id/process')
   processRequest(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.requests.setProcessed(id, true, req.user.id);
   }
 
+  @Access('kit_requests', 'manage')
   @Patch('campaign-requests/:id/unprocess')
   unprocessRequest(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.requests.setProcessed(id, false, req.user.id);

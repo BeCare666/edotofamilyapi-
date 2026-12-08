@@ -22,6 +22,7 @@ import {
 } from './entities/order.entity';
 import { hasRole, STAFF, STORE_OWNER, SUPER_ADMIN, SUPER_PICKUPPOINT } from '../auth/roles.decorator';
 import {
+  adminRelation,
   CUSTOMER_PAYMENT_GATEWAYS,
   orderRelation,
   pickUpdatableFields,
@@ -627,7 +628,7 @@ export class OrdersService {
     ]);
     const total = Number(count[0].total);
 
-    const relation = isAdmin ? 'admin' : isPickup ? 'pickup' : isShop ? 'shop' : 'customer';
+    const relation = isAdmin ? adminRelation(user) : isPickup ? 'pickup' : isShop ? 'shop' : 'customer';
 
     // Admin (G2) : nom du point de retrait et du client pour la liste des commandes
     // (2 requêtes groupées pour toute la page ; la requête principale est inchangée)
@@ -741,7 +742,9 @@ export class OrdersService {
     // ----------------------------
     // 🔐 Périmètre imposé par le rôle (jamais par les paramètres du client)
     // ----------------------------
-    const isAdmin = hasRole(user, SUPER_ADMIN);
+    // Super admin, ou membre de l'équipe avec l'accès Commandes
+    const wide = adminRelation(user);
+    const isAdmin = wide !== null;
     const isPickup = !isAdmin && hasRole(user, SUPER_PICKUPPOINT);
     const isShop = !isAdmin && !isPickup && hasRole(user, STORE_OWNER, STAFF);
     let scopedCustomerId = customer_id;
@@ -798,8 +801,8 @@ export class OrdersService {
       // Admin (19/10/2026) : aussi le nom / l'e-mail du compte client et le nom du point de retrait,
       // affichés dans la liste mais jusque-là introuvables par la recherche
       where.push(`(
-      tracking_number LIKE ?
-      OR ${isAdmin ? 'otp_code LIKE ?' : 'otp_code = ?'}
+      tracking_number LIKE ?${wide === 'team_view' ? '' : `
+      OR ${isAdmin ? 'otp_code LIKE ?' : 'otp_code = ?'}`}
       OR customer_name LIKE ?
       OR customer_contact LIKE ?${isAdmin ? `
       OR customer_id IN (SELECT su.id FROM users su WHERE su.name COLLATE utf8mb4_general_ci LIKE ? OR su.email COLLATE utf8mb4_general_ci LIKE ?)
@@ -807,7 +810,8 @@ export class OrdersService {
     )`);
       params.push(
         `%${search}%`,
-        isAdmin ? `%${search}%` : String(search),
+        // « Voir » : code masqué, donc jamais cherchable
+        ...(wide === 'team_view' ? [] : [isAdmin ? `%${search}%` : String(search)]),
         `%${search}%`,
         `%${search}%`,
         ...(isAdmin ? [`%${search}%`, `%${search}%`, `%${search}%`] : []),
@@ -854,8 +858,9 @@ export class OrdersService {
     const relation = await this.relationFor(user, order);
     if (!relation) throw new ForbiddenException("Vous n'avez pas accès à cette commande.");
     const presented: any = presentOrderForRelation(order as any, relation);
-    if ((order as any).delivery_type === 'CUSTOM' && this.deliveryService && (relation === 'admin' || relation === 'customer')) {
-      presented.custom_delivery = await this.deliveryService.infoForOrder(order.id, relation);
+    const seesDelivery = relation === 'customer' || adminRelation(user) !== null;
+    if ((order as any).delivery_type === 'CUSTOM' && this.deliveryService && seesDelivery) {
+      presented.custom_delivery = await this.deliveryService.infoForOrder(order.id, relation === 'customer' ? 'customer' : 'admin');
     }
     return presented;
   }

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, InternalServerErrorException, NotFound
 import { DatabaseService } from '../database/database.services';
 import { sendVerificationEmail } from '../auth/mailer';
 import { sendVerificationLink } from '../auth/auth.service';
+import { bumpTokenVersion } from '../auth/session';
 import { buildPickupApprovedEmail, PICKUP_APPROVED_SUBJECT } from '../auth/verification-emails';
 import { safeError } from '../common/request-log';
 
@@ -133,6 +134,22 @@ export class PickupAdminService {
       };
     }
     return { success: true, email_sent: true, message: 'Point de retrait validé et prévenu par e-mail.' };
+  }
+
+  // Bloquer ou débloquer un point validé ; jamais un autre type de compte
+  async setBlocked(id: number, blocked: boolean) {
+    const pool = this.db.getPool();
+    const [rows]: any = await pool.query(
+      `SELECT id, name, pickup_approved FROM users WHERE id = ? AND role = 'super_pickuppoint' LIMIT 1`,
+      [id],
+    );
+    const point = rows[0];
+    if (!point) throw new NotFoundException('Point de retrait introuvable.');
+    if (Number(point.pickup_approved) === 0) throw new BadRequestException("Ce point de retrait n'est pas encore validé.");
+    await pool.query(`UPDATE users SET is_active = ? WHERE id = ? AND role = 'super_pickuppoint'`, [blocked ? 0 : 1, id]);
+    // Comme users.service.ts (audit 1.5) : les jetons émis avant ne valent plus
+    await bumpTokenVersion(pool, 'id = ?', [id]);
+    return { success: true, message: `${point.name} est ${blocked ? 'bloqué' : 'débloqué'}.` };
   }
 
   // Renvoi du lien de confirmation par l'admin (inscription en attente, e-mail non confirmé)

@@ -33,6 +33,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { ActivePickupGuard } from '../auth/active-pickup.guard';
 import { Roles, SUPER_ADMIN, SUPER_PICKUPPOINT } from '../auth/roles.decorator';
 import { SensitiveAction } from '../auth/step-up';
+import { Access, MemberAccess, withTeamAccess } from '../auth/access';
 @UseGuards(JwtAuthGuard, RolesGuard, ActivePickupGuard)
 @Controller('orders')
 export class OrdersController {
@@ -92,20 +93,20 @@ if (!Array.isArray(req.user.permissions) || !req.user.permissions.includes('supe
   }
 
   // ---------------------- TRAITEMENT ADMIN (colis préparé) ----------------------
-  @Roles(SUPER_ADMIN)
+  @Access('orders', 'manage')
   @Patch(':id/process')
   process(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.ordersService.setProcessed(id, true, req.user.id);
   }
 
-  @Roles(SUPER_ADMIN)
+  @Access('orders', 'manage')
   @Patch(':id/unprocess')
   unprocess(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     return this.ordersService.setProcessed(id, false, req.user.id);
   }
 
   // ---------------------- FACTURE CLIENT (admin) ----------------------
-  @Roles(SUPER_ADMIN)
+  @Access('orders', 'view')
   @Get(':id/invoice')
   invoice(@Param('id', ParseIntPipe) id: number) {
     return this.ordersService.getClientInvoice(id);
@@ -138,15 +139,17 @@ if (!Array.isArray(req.user.permissions) || !req.user.permissions.includes('supe
   }
 
   // ---------------------- LIST ORDERS ----------------------
+  @MemberAccess('orders', 'view')
   @Get()
   async getOrders(@Query() query: GetOrdersDto, @Req() req) {
-    return this.ordersService.getOrders(query, req.user);
+    return this.ordersService.getOrders(query, withTeamAccess(req));
   }
 
   // Compteurs réels des filtres de la liste (même périmètre que la liste ; avant « :id »)
+  @MemberAccess('orders', 'view')
   @Get('facets')
   async getOrderFacets(@Query() query: GetOrdersDto, @Req() req) {
-    return this.ordersService.getOrderFacets(query, req.user);
+    return this.ordersService.getOrderFacets(query, withTeamAccess(req));
   }
 
   /**
@@ -174,10 +177,11 @@ if (!Array.isArray(req.user.permissions) || !req.user.permissions.includes('supe
   }
 
   // ---------------------- ORDER BY ID ----------------------
+  @MemberAccess('orders', 'view')
   @Get(':id')
   getOrderById(@Param('id') id: string, @Req() req: any) {
     const parsedId = Number(id);
-    return this.ordersService.getOrderForUser(!isNaN(parsedId) ? parsedId : id, req.user);
+    return this.ordersService.getOrderForUser(!isNaN(parsedId) ? parsedId : id, withTeamAccess(req));
   }
 
   // ---------------------- UPDATE ORDER ----------------------

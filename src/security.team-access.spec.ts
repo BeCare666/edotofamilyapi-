@@ -10,7 +10,7 @@ import * as fs from 'fs';
 import * as jwt from 'jsonwebtoken';
 import * as path from 'path';
 import * as supertest from 'supertest';
-import { Access, ACCESS_DOMAINS, AccessGuard, accessAllows } from './auth/access';
+import { Access, ACCESS_DOMAINS, AccessGuard, accessAllows, OPEN_DOMAINS } from './auth/access';
 import { AuthService } from './auth/auth.service';
 import { GlobalJwtAuthGuard } from './auth/global-jwt-auth.guard';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
@@ -164,8 +164,15 @@ describe('Inventaire', () => {
   const sources = files(__dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')).map((f) => ({ f: path.basename(f), text: fs.readFileSync(f, 'utf8') }));
 
   // À compléter à chaque lot (étapes 4 à 6) : fichiers dont des routes sont ouvertes à l'équipe
-  it('aucune route réelle n’est encore ouverte à l’équipe', () =>
-    expect(sources.filter((s) => /^\s*@Access\(/m.test(s.text)).map((s) => s.f)).toEqual([]));
+  it('fichiers dont des routes sont ouvertes à l’équipe : liste fermée', () =>
+    expect(sources.filter((s) => /^\s*@(Access|MemberAccess)\(/m.test(s.text)).map((s) => s.f).sort()).toEqual([
+      'campaigns-admin.controller.ts', 'delivery.controller.ts', 'orders.controller.ts', 'pickup-admin.controller.ts',
+    ]));
+
+  it('domaines utilisés par les routes = domaines annoncés ouverts', () => {
+    const used = new Set(sources.flatMap((s) => [...s.text.matchAll(/^\s*@(?:Access|MemberAccess)\('(\w+)'/gm)].map((m) => m[1])));
+    expect([...used].sort()).toEqual([...OPEN_DOMAINS].sort());
+  });
 
   it('routes ouvertes à tout membre sans domaine : liste fermée', () =>
     expect(sources.filter((s) => /^\s*@AnyMember\(/m.test(s.text)).map((s) => s.f).sort()).toEqual(['admin-notifications.controller.ts', 'team.controller.ts']));
