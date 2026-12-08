@@ -32,6 +32,14 @@ export type AccessLevel = 'view' | 'manage';
 // Décision du 07/12/2026 : finances en « Voir » seulement, le super admin paie et rembourse
 const VIEW_ONLY_DOMAINS: readonly AccessDomain[] = ['finances'];
 
+/**
+ * Domaines dont les routes sont ouvertes à l'équipe, complétés à chaque lot (étapes 4 à 6). Un accès accordé sur un
+ * domaine pas encore ouvert est gardé, mais n'apparaît ni dans le menu ni dans les notifications du membre.
+ */
+export const OPEN_DOMAINS: readonly AccessDomain[] = [];
+
+export const maxLevel = (domain: AccessDomain): AccessLevel => (VIEW_ONLY_DOMAINS.includes(domain) ? 'view' : 'manage');
+
 /** Le niveau accordé suffit-il ? Valeur inconnue ou absente : non */
 export function accessAllows(domain: AccessDomain, granted: unknown, needed: AccessLevel): boolean {
   if (needed === 'manage') return granted === 'manage' && !VIEW_ONLY_DOMAINS.includes(domain);
@@ -51,6 +59,28 @@ export const Access = (domain: AccessDomain, level: AccessLevel, ...otherRoles: 
     Roles(SUPER_ADMIN, TEAM_MEMBER, ...otherRoles),
     SetMetadata(ACCESS_KEY, { domain, level } as AccessRule),
   );
+
+/**
+ * Route ouverte à tout membre de l'équipe, sans domaine : le service ne renvoie que ce qui relève de ses accès
+ * (ses propres accès, ses notifications). Chaque usage est listé dans security.team-access.spec.ts.
+ */
+export const AnyMember = () => applyDecorators(UseGuards(JwtAuthGuard, RolesGuard), Roles(SUPER_ADMIN, TEAM_MEMBER));
+
+/** Accès utilisables d'un membre : accordés, connus, ouverts, et ramenés au niveau permis */
+export async function usableAccess(
+  db: { query: (sql: string, params?: any[]) => Promise<any> },
+  userId: number,
+  open: readonly AccessDomain[] = OPEN_DOMAINS,
+): Promise<Partial<Record<AccessDomain, AccessLevel>>> {
+  const [rows]: any = await db.query('SELECT domain, level FROM team_access WHERE user_id = ?', [userId]);
+  const out: Partial<Record<AccessDomain, AccessLevel>> = {};
+  for (const d of open) {
+    const level = rows.find((r: any) => r.domain === d)?.level;
+    if (accessAllows(d, level, 'manage')) out[d] = 'manage';
+    else if (accessAllows(d, level, 'view')) out[d] = 'view';
+  }
+  return out;
+}
 
 /** Guard global, après la session (app.module.ts). Il ne juge que les membres ; RolesGuard juge les autres rôles. */
 @Injectable()

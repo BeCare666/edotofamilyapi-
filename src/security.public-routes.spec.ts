@@ -59,6 +59,7 @@ const PUBLIC_ROUTES = [
   'GET /pickup-rounds/next',
   'POST /courier-links/:token/open', 'POST /courier-links/:token/unlock', 'POST /courier-links/:token/deliver',
   'GET /sponsor-invitations/:token', 'POST /sponsor-invitations/accept', 'POST /sponsor-signup',
+  'GET /team-invitations/:token', 'POST /team-invitations/accept',
   'GET /teleconsultation/availability', 'GET /teleconsultation/qr/:file', 'GET /teleconsultation/qr-info/:token',
   'GET /teleconsultation/invitations/:token', 'POST /teleconsultation/invitations/accept',
   'GET /users',

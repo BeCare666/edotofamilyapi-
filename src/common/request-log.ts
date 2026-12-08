@@ -7,6 +7,7 @@
 const SECRET_SEGMENTS = [
   /(\/courier-links\/)[^/?#]+/gi,
   /(\/sponsor-invitations\/)(?!accept\b)[^/?#]+/gi,
+  /(\/team-invitations\/)(?!accept\b)[^/?#]+/gi,
   /(\/teleconsultation\/invitations\/)(?!accept\b)[^/?#]+/gi,
   /(\/teleconsultation\/qr(?:-info)?\/)[^/?#]+/gi,
   /(\/dossier\/(?:token|code)\/)[^/?#]+/gi,

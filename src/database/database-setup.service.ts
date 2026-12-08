@@ -128,7 +128,9 @@ export class DatabaseSetupService implements OnModuleInit {
       // Image du hero de l'accueil, ordinateur et téléphone (02/12/2026)
       '034_site_hero.sql',
       // Équipe E.doto family : accès par domaine (07/12/2026)
-      '035_team_access.sql'
+      '035_team_access.sql',
+      // Trace des changements d'accès de l'équipe (08/12/2026)
+      '036_team_access_changes.sql'
     ];
 
     // Bilan final (07/10/2026) : une migration en échec ne doit plus passer inaperçue

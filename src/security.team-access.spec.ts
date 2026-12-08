@@ -167,6 +167,9 @@ describe('Inventaire', () => {
   it('aucune route réelle n’est encore ouverte à l’équipe', () =>
     expect(sources.filter((s) => /^\s*@Access\(/m.test(s.text)).map((s) => s.f)).toEqual([]));
 
+  it('routes ouvertes à tout membre sans domaine : liste fermée', () =>
+    expect(sources.filter((s) => /^\s*@AnyMember\(/m.test(s.text)).map((s) => s.f).sort()).toEqual(['admin-notifications.controller.ts', 'team.controller.ts']));
+
   it('TEAM_MEMBER n’est jamais donné à une route sans domaine (@Roles direct)', () =>
     expect(sources.filter((s) => s.f !== 'access.ts' && /@Roles\([^)]*(TEAM_MEMBER|team_member)/.test(s.text)).map((s) => s.f)).toEqual([]));
 

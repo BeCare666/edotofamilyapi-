@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.services';
 import { TODAY_SQL } from '../campaigns/campaign-rules';
+import { AccessDomain, OPEN_DOMAINS, usableAccess } from '../auth/access';
 
 // Notifications de l'admin calculées à partir des données réelles (aucun texte inventé) :
 // chaque élément renvoie vers l'écran où l'action se fait. La table « notifications » est vide
@@ -15,6 +16,19 @@ export type AdminNotification = {
   action: boolean; // demande une action de l'admin
 };
 
+// Domaine de chaque notification (équipe, 08/12/2026)
+const TYPE_DOMAIN: Record<AdminNotification['type'], AccessDomain> = {
+  order: 'orders',
+  paid_order: 'orders',
+  delivery: 'orders',
+  pickup_point: 'pickup_points',
+  sponsor_export: 'sponsors',
+  sponsor_proposal: 'campaigns',
+  stock: 'shop',
+  registrations: 'campaigns',
+  campaign: 'campaigns',
+};
+
 const RECENT_DAYS = 14;
 const fcfa = (n: any) => `${Math.round(Number(n) || 0).toLocaleString('fr-FR')} FCFA`;
 const iso = (d: any) => (d ? new Date(d).toISOString() : null);
@@ -27,6 +41,14 @@ const PAYMENT: Record<string, string> = {
 @Injectable()
 export class AdminNotificationsService {
   constructor(private readonly db: DatabaseService) {}
+
+  /** Membre de l'équipe : notifications de ses domaines seulement */
+  async listForMember(userId: number, open: readonly AccessDomain[] = OPEN_DOMAINS) {
+    const access = await usableAccess(this.db.getPool() as any, userId, open);
+    if (!Object.keys(access).length) return { items: [] as AdminNotification[], generated_at: new Date().toISOString() };
+    const all = await this.list();
+    return { ...all, items: all.items.filter((i) => access[TYPE_DOMAIN[i.type]]) };
+  }
 
   async list(): Promise<{ items: AdminNotification[]; generated_at: string }> {
     const pool = this.db.getPool();

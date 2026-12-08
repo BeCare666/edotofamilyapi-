@@ -36,6 +36,7 @@ import { AdminNotificationsModule } from './admin-notifications/admin-notificati
 import { SiteAppearanceModule } from './site-appearance/site-appearance.module';
 import { PushModule } from './push/push.module';
 import { PlatformSettingsModule } from './platform-settings/platform-settings';
+import { TeamModule } from './team/team.module';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientThrottlerGuard, MINUTE } from './common/client-throttler.guard';
@@ -88,7 +89,9 @@ import { AdminAuditInterceptor } from './common/admin-audit';
     SiteAppearanceModule,
     // Notifications push et rappel contraception (04/11/2026)
     PushModule,
-    PlatformSettingsModule
+    PlatformSettingsModule,
+    // Équipe E.doto family : membres, accès, invitations (08/12/2026)
+    TeamModule
     //DatabaseService
   ],
   controllers: [],
