@@ -1,0 +1,73 @@
+import { applyDecorators, CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UseGuards } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { DatabaseService } from '../database/database.services';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { RolesGuard } from './roles.guard';
+import { hasRole, Roles, SUPER_ADMIN, TEAM_MEMBER } from './roles.decorator';
+
+/**
+ * Accès de l'équipe par domaine (07/12/2026, rapports/PROPOSITION_ROLES_ADMIN.md, étape 2), migration 035.
+ * - Un membre (users.role = 'team_member') n'a que les accès inscrits dans team_access : « view » (Voir) ou
+ *   « manage » (Gérer, qui comprend Voir). Pas de ligne = aucun accès.
+ * - Une route d'admin sans @Access reste réservée au super admin.
+ * - Les accès sont lus en base à chaque requête, jamais gardés dans le jeton : un retrait s'applique aussitôt.
+ */
+export const ACCESS_DOMAINS = [
+  'campaigns', // Campagnes
+  'kit_requests', // Demandes de kit
+  'sponsors', // Sponsors
+  'teleconsultation', // Téléconsultation (santé)
+  'contraception', // Contraception (santé)
+  'shop', // Boutique et produits
+  'orders', // Commandes et livraisons
+  'pickup_points', // Points de retrait
+  'finances', // Finances
+  'customers', // Clients
+  'reviews', // Avis et questions
+  'appearance', // Apparence du site
+] as const;
+export type AccessDomain = (typeof ACCESS_DOMAINS)[number];
+export type AccessLevel = 'view' | 'manage';
+
+// Décision du 07/12/2026 : finances en « Voir » seulement, le super admin paie et rembourse
+const VIEW_ONLY_DOMAINS: readonly AccessDomain[] = ['finances'];
+
+/** Le niveau accordé suffit-il ? Valeur inconnue ou absente : non */
+export function accessAllows(domain: AccessDomain, granted: unknown, needed: AccessLevel): boolean {
+  if (needed === 'manage') return granted === 'manage' && !VIEW_ONLY_DOMAINS.includes(domain);
+  return granted === 'view' || granted === 'manage';
+}
+
+export const ACCESS_KEY = 'team-access';
+export type AccessRule = { domain: AccessDomain; level: AccessLevel };
+
+/**
+ * Ouvre une route au super admin et aux membres qui ont l'accès. Posé sur la méthode, il remplace le @Roles de la classe.
+ * otherRoles : rôles déjà admis sur la route (boutique, point de retrait…), dont les règles ne changent pas.
+ */
+export const Access = (domain: AccessDomain, level: AccessLevel, ...otherRoles: string[]) =>
+  applyDecorators(
+    UseGuards(JwtAuthGuard, RolesGuard),
+    Roles(SUPER_ADMIN, TEAM_MEMBER, ...otherRoles),
+    SetMetadata(ACCESS_KEY, { domain, level } as AccessRule),
+  );
+
+/** Guard global, après la session (app.module.ts). Il ne juge que les membres ; RolesGuard juge les autres rôles. */
+@Injectable()
+export class AccessGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly db: DatabaseService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const rule = this.reflector.get<AccessRule>(ACCESS_KEY, context.getHandler());
+    if (!rule) return true;
+    const { user } = context.switchToHttp().getRequest();
+    if (!hasRole(user, TEAM_MEMBER)) return true;
+    const [rows]: any = await this.db.query(
+      `SELECT a.level FROM team_access a JOIN users u ON u.id = a.user_id
+       WHERE a.user_id = ? AND a.domain = ? AND u.role = 'team_member' AND COALESCE(u.is_active, 1) = 1 LIMIT 1`,
+      [Number(user.id), rule.domain],
+    );
+    if (accessAllows(rule.domain, rows?.[0]?.level, rule.level)) return true;
+    throw new ForbiddenException("Vous n'avez pas accès à cette action. Demandez-la au super admin.");
+  }
+}

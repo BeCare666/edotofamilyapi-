@@ -40,6 +40,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ClientThrottlerGuard, MINUTE } from './common/client-throttler.guard';
 import { GlobalJwtAuthGuard } from './auth/global-jwt-auth.guard';
+import { AccessGuard } from './auth/access';
 import { StepUpGuard } from './auth/step-up';
 import { AdminAuditInterceptor } from './common/admin-audit';
 //import { DatabaseService } from './database/database.services'; 
@@ -95,6 +96,8 @@ import { AdminAuditInterceptor } from './common/admin-audit';
   providers: [
     { provide: APP_GUARD, useClass: ClientThrottlerGuard },
     { provide: APP_GUARD, useClass: GlobalJwtAuthGuard },
+    // Équipe (07/12/2026) : accès par domaine, après la session et avant la demande de code
+    { provide: APP_GUARD, useClass: AccessGuard },
     // Audit 3.1 : code de double authentification redemandé pour les actions sensibles (après la session)
     { provide: APP_GUARD, useClass: StepUpGuard },
     // Audit 3.3 : journal des actions faites depuis l'admin (qui, quoi, quand, IP)

@@ -3,7 +3,7 @@ import * as jwt from 'jsonwebtoken';
 import * as QRCode from 'qrcode';
 import { DatabaseService } from '../database/database.services';
 import { openHealth, sealHealth } from '../common/health-crypto';
-import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUrl, totpRequiredRoles, verifyTotp } from './totp';
+import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUrl, totpRequired, verifyTotp } from './totp';
 
 /**
  * Double authentification (audit sécurité 3.1, 29/10/2026).
@@ -36,7 +36,7 @@ export class TotpService {
   /** Défi à renvoyer à la place de la session, ou null si la double authentification ne s'applique pas */
   challengeFor(user: any): TotpChallenge | null {
     const enabled = this.isEnabled(user);
-    if (!enabled && !totpRequiredRoles().includes(user?.role)) return null;
+    if (!enabled && !totpRequired(user?.role)) return null;
     const challenge = jwt.sign(
       { id: user.id, purpose: TOTP_CHALLENGE_PURPOSE, tv: Number(user.token_version) || 0 },
       challengeKey(),
@@ -113,14 +113,14 @@ export class TotpService {
     const [[r]]: any = await this.pool.query('SELECT COUNT(*) AS n FROM totp_recovery_codes WHERE user_id = ? AND used_at IS NULL', [userId]);
     return {
       enabled: this.isEnabled(u),
-      required: totpRequiredRoles().includes(u?.role),
+      required: totpRequired(u?.role),
       recovery_codes_left: Number(r?.n || 0),
     };
   }
 
   /** Désactivation : seulement si le rôle ne l'exige pas, et avec un code valide */
   async disable(user: any, code: unknown) {
-    if (totpRequiredRoles().includes(user.role)) throw new BadRequestException('La double authentification est obligatoire pour ce compte.');
+    if (totpRequired(user.role)) throw new BadRequestException('La double authentification est obligatoire pour ce compte.');
     if (!this.isEnabled(user)) throw new BadRequestException('La double authentification n’est pas activée.');
     await this.checkCode(user, code);
     await this.pool.query('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?', [user.id]);

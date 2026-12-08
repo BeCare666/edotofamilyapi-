@@ -69,7 +69,7 @@ import {
 export const INVALID_CREDENTIALS = 'Identifiants invalides';
 export const ACCOUNT_DISABLED = "Votre compte est désactivé. Contactez l'équipe E.doto family.";
 // Audit 3.8 (29/10/2026) : e-mail confirmé obligatoire pour les rôles sensibles
-export const EMAIL_VERIFIED_ROLES = ['super_admin', 'doctor', 'health_center', 'sponsor'];
+export const EMAIL_VERIFIED_ROLES = ['super_admin', 'doctor', 'health_center', 'sponsor', 'team_member'];
 export const EMAIL_NOT_VERIFIED = "Confirmez d'abord votre adresse e-mail : utilisez le lien reçu par e-mail ou demandez-en un nouveau.";
 
 // Anti-abus du renvoi : un e-mail au plus par adresse et par minute (mémoire du processus)
@@ -540,15 +540,16 @@ export class AuthService {
         token,
         permissions: [user.role],
       };
-    } else if (user.role === "super_admin") {
+    } else if (user.role === "super_admin" || user.role === "team_member") {
+      // Équipe (07/12/2026) : même entrée que le super admin, accès limités par domaine (access.ts)
       if (isBlocked(user.is_active)) {
         throw new ForbiddenException(ACCOUNT_DISABLED);
       }
-      const token = signSession(user, 'super_admin');
+      const token = signSession(user, user.role);
 
       return {
         token,
-        permissions: ['super_admin'],
+        permissions: [user.role],
         redirect: process.env.FRONTEND_ADMIN_CALLBACK_URL,
       };
     }

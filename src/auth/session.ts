@@ -1,18 +1,18 @@
 import * as jwt from 'jsonwebtoken';
-import { DOCTOR, HEALTH_CENTER, SUPER_ADMIN } from './roles.decorator';
+import { DOCTOR, HEALTH_CENTER, SUPER_ADMIN, TEAM_MEMBER } from './roles.decorator';
 
 /**
  * Sessions (audit sécurité 1.5, H3, 24/10/2026).
  * - Le jeton porte tv = users.token_version : incrémenter la version invalide tous les jetons du compte
  *   (changement ou réinitialisation du mot de passe, blocage, changement de rôle).
  * - Un jeton sans tv (émis avant le 24/10) est refusé : chacun se reconnecte une fois (décision utilisateur).
- * - Durée maximale depuis la connexion : 12 h pour super admin, médecin et centre ; 7 jours pour les autres rôles.
+ * - Durée maximale depuis la connexion : 12 h pour super admin, équipe, médecin et centre ; 7 jours pour les autres rôles.
  * - Inactivité (décision du 29/10/2026) : chaque jeton ne vaut que SESSION_IDLE_MINUTES (5 min par défaut) ;
  *   l'admin et le site le renouvellent (POST /token/refresh) tant que la personne agit. Le renouvellement
  *   garde l'heure de connexion (st) : la durée maximale ne peut pas être dépassée.
  */
 
-export const SHORT_SESSION_ROLES = [SUPER_ADMIN, DOCTOR, HEALTH_CENTER];
+export const SHORT_SESSION_ROLES = [SUPER_ADMIN, DOCTOR, HEALTH_CENTER, TEAM_MEMBER];
 
 /** Durée maximale d'une session depuis la connexion */
 export function sessionTtl(role: string): string {

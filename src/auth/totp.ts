@@ -125,3 +125,10 @@ export function totpRequiredRoles(env = process.env.TOTP_ROLES): string[] {
   if (parts.some((r) => r === 'all' || r === '*')) return [...TOTP_ELIGIBLE_ROLES];
   return parts.filter((r) => (TOTP_ELIGIBLE_ROLES as readonly string[]).includes(r));
 }
+
+// Équipe E.doto family (07/12/2026) : toujours obligatoire, quelle que soit la variable TOTP_ROLES
+const TOTP_ALWAYS_ROLES = ['team_member'];
+
+export function totpRequired(role: unknown): boolean {
+  return TOTP_ALWAYS_ROLES.includes(String(role)) || totpRequiredRoles().includes(String(role));
+}

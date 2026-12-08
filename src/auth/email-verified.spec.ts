@@ -22,7 +22,7 @@ describe('Connexion : e-mail confirmé obligatoire pour les rôles sensibles', (
   const base = (over: any) => ({ id: 2, email: 'x@y.org', password: hash, is_active: 1, token_version: 0, ...over });
 
   it('rôles concernés : super admin, médecin, centre, sponsor', () => {
-    expect(EMAIL_VERIFIED_ROLES).toEqual(['super_admin', 'doctor', 'health_center', 'sponsor']);
+    expect(EMAIL_VERIFIED_ROLES).toEqual(['super_admin', 'doctor', 'health_center', 'sponsor', 'team_member']);
   });
 
   it.each(['super_admin', 'doctor', 'health_center', 'sponsor'])('%s non confirmé : refusé avec un message clair', async (role) => {

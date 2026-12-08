@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetad
 import { Reflector } from '@nestjs/core';
 import * as jwt from 'jsonwebtoken';
 import { DatabaseService } from '../database/database.services';
-import { totpRequiredRoles } from './totp';
+import { totpRequired } from './totp';
 
 /**
  * Nouvelle demande du code de double authentification pour les actions sensibles
@@ -50,7 +50,7 @@ export class StepUpGuard implements CanActivate {
     if (!userId) return true; // pas de session : le guard JWT a déjà répondu
     const [[u]]: any = await this.db.query('SELECT role, token_version, totp_enabled_at FROM users WHERE id = ? LIMIT 1', [userId]);
     const enabled = !!u?.totp_enabled_at;
-    if (!enabled && !totpRequiredRoles().includes(u?.role)) return true;
+    if (!enabled && !totpRequired(u?.role)) return true;
     if (readStepUp(req.headers?.[STEP_UP_HEADER], userId, Number(u?.token_version) || 0)) return true;
     throw new ForbiddenException({
       statusCode: 403,
