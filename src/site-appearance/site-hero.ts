@@ -1,13 +1,11 @@
 import {
-  BadRequestException, Controller, Delete, Get, Injectable, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors,
+  BadRequestException, Controller, Delete, Get, Injectable, Param, Post, Req, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { DatabaseService } from '../database/database.services';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles, SUPER_ADMIN } from '../auth/roles.decorator';
+import { Access } from '../auth/access';
 import { Public } from '../auth/public.decorator';
 import { FILE_CEILING_BYTES, setting } from '../platform-settings/platform-settings.store';
 import { PHOTO_TYPES, isRealImage } from '../users/profile-photo.controller';
@@ -149,16 +147,14 @@ export class SiteHeroController {
     return this.service.get();
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN)
+  @Access('appearance', 'manage') // étape 5 : aussi l'équipe « Apparence du site »
   @Post('admin/site-hero/:slot')
   @UseInterceptors(HERO_UPLOAD)
   upload(@Param('slot') slot: string, @UploadedFile() file: Express.Multer.File, @Req() req: any) {
     return this.service.setImage(slot, file, Number(req.user?.id));
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN)
+  @Access('appearance', 'manage')
   @Delete('admin/site-hero/:slot')
   remove(@Param('slot') slot: string, @Req() req: any) {
     return this.service.removeImage(slot, Number(req.user?.id));

@@ -1,12 +1,11 @@
-import { Controller, Post, UploadedFiles, UseInterceptors, BadRequestException, UseGuards } from '@nestjs/common';
+import { Controller, Post, UploadedFiles, UseInterceptors, BadRequestException } from '@nestjs/common';
 import { FILE_CEILING_BYTES, FILES_CEILING, setting } from '../platform-settings/platform-settings.store';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles, SUPER_ADMIN, STORE_OWNER, STAFF } from '../auth/roles.decorator';
+import { STORE_OWNER, STAFF } from '../auth/roles.decorator';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { memoryStorage } from 'multer';
 import { isRealImage } from '../users/profile-photo.controller';
+import { Access } from '../auth/access';
 
 // Fichiers de l'admin (audit sécurité 2.8, 29/10/2026) : 5 Mo au plus par fichier, 10 fichiers,
 // JPEG, PNG, WebP ou PDF, contrôlés par leurs premiers octets (pas seulement le type annoncé).
@@ -48,8 +47,8 @@ export class UploadsController {
   // Remplaçable dans les tests
   static uploader: AttachmentUploader = cloudinaryUploader;
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN, STORE_OWNER, STAFF)
+  // Images des produits : aussi l'équipe « Boutique et produits » en « Gérer » (étape 5, 09/12/2026)
+  @Access('shop', 'manage', STORE_OWNER, STAFF)
   @Post()
   @UseInterceptors(
     FilesInterceptor('attachment', FILES_CEILING, {

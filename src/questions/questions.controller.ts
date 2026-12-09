@@ -19,6 +19,9 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { SuperAdminOnly } from '../auth/super-admin-only.decorator';
 import { Public } from '../auth/public.decorator';
 import { SensitiveAction } from '../auth/step-up';
+import { Access } from '../auth/access';
+import { hasRole, TEAM_MEMBER } from '../auth/roles.decorator';
+
 @Controller('questions')
 export class QuestionController {
   constructor(private questionService: QuestionService) { }
@@ -48,14 +51,17 @@ export class QuestionController {
     return this.questionService.create({ ...dto, user_id: userId });
   }
 
-  // update
-  @SuperAdminOnly()
+  // Réponse : super admin, et l'équipe « Avis et questions » en « Gérer » (étape 5), qui ne réécrit pas la question du client
+  @Access('reviews', 'manage')
   @Put(':id')
   update(
     @Param('id') id: string,
     @Body() updateQuestionDto: UpdateQuestionDto,
+    @Req() req: any,
   ) {
-    return this.questionService.update(+id, updateQuestionDto);
+    const answer = updateQuestionDto?.answer;
+    const dto = hasRole(req.user, TEAM_MEMBER) ? (answer === undefined ? {} : { answer }) : updateQuestionDto;
+    return this.questionService.update(+id, dto);
   }
 
   // delete

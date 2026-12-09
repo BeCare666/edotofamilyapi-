@@ -36,7 +36,10 @@ const VIEW_ONLY_DOMAINS: readonly AccessDomain[] = ['finances'];
  * Domaines dont les routes sont ouvertes à l'équipe, complétés à chaque lot (étapes 4 à 6). Un accès accordé sur un
  * domaine pas encore ouvert est gardé, mais n'apparaît ni dans le menu ni dans les notifications du membre.
  */
-export const OPEN_DOMAINS: readonly AccessDomain[] = ['orders', 'kit_requests', 'pickup_points']; // étape 4 (08/12/2026)
+export const OPEN_DOMAINS: readonly AccessDomain[] = [
+  'orders', 'kit_requests', 'pickup_points', // étape 4 (08/12/2026)
+  'campaigns', 'sponsors', 'reviews', 'appearance', 'shop', // étape 5 (09/12/2026)
+];
 
 export const maxLevel = (domain: AccessDomain): AccessLevel => (VIEW_ONLY_DOMAINS.includes(domain) ? 'view' : 'manage');
 
@@ -47,13 +50,18 @@ export function accessAllows(domain: AccessDomain, granted: unknown, needed: Acc
 }
 
 export const ACCESS_KEY = 'team-access';
-export type AccessRule = { domain: AccessDomain; level: AccessLevel };
+/**
+ * Plusieurs domaines : l'un d'eux suffit (lecture minimale d'un écran qui en appelle plusieurs, étape 5).
+ * Le premier domaine accordé, dans l'ordre donné, est celui retenu pour la requête (teamLevel, journal).
+ */
+export type AccessRule = { domain: AccessDomain | readonly AccessDomain[]; level: AccessLevel };
+export const ruleDomains = (rule: AccessRule): readonly AccessDomain[] => (Array.isArray(rule.domain) ? rule.domain : [rule.domain as AccessDomain]);
 
 /**
  * Ouvre une route au super admin et aux membres qui ont l'accès. Posé sur la méthode, il remplace le @Roles de la classe.
  * otherRoles : rôles déjà admis sur la route (boutique, point de retrait…), dont les règles ne changent pas.
  */
-export const Access = (domain: AccessDomain, level: AccessLevel, ...otherRoles: string[]) =>
+export const Access = (domain: AccessDomain | readonly AccessDomain[], level: AccessLevel, ...otherRoles: string[]) =>
   applyDecorators(
     UseGuards(JwtAuthGuard, RolesGuard),
     Roles(SUPER_ADMIN, TEAM_MEMBER, ...otherRoles),
@@ -64,7 +72,7 @@ export const Access = (domain: AccessDomain, level: AccessLevel, ...otherRoles: 
  * Route partagée avec d'autres comptes (client, boutique, point de retrait), dont les règles ne changent pas :
  * seul un membre de l'équipe doit avoir l'accès. Le service lit son niveau avec teamLevel(withTeamAccess(req), domaine).
  */
-export const MemberAccess = (domain: AccessDomain, level: AccessLevel) => SetMetadata(ACCESS_KEY, { domain, level } as AccessRule);
+export const MemberAccess = (domain: AccessDomain | readonly AccessDomain[], level: AccessLevel) => SetMetadata(ACCESS_KEY, { domain, level } as AccessRule);
 
 /** Compte connecté, avec l'accès vérifié par AccessGuard pour cette requête (JwtAuthGuard réécrit req.user ensuite) */
 export const withTeamAccess = (req: any) => (req.teamAccess ? { ...req.user, teamAccess: req.teamAccess } : req.user);
@@ -107,14 +115,16 @@ export class AccessGuard implements CanActivate {
     const req = context.switchToHttp().getRequest();
     const { user } = req;
     if (!hasRole(user, TEAM_MEMBER)) return true;
+    const domains = ruleDomains(rule);
     const [rows]: any = await this.db.query(
-      `SELECT a.level FROM team_access a JOIN users u ON u.id = a.user_id
-       WHERE a.user_id = ? AND a.domain = ? AND u.role = 'team_member' AND COALESCE(u.is_active, 1) = 1 LIMIT 1`,
-      [Number(user.id), rule.domain],
+      `SELECT a.domain, a.level FROM team_access a JOIN users u ON u.id = a.user_id
+       WHERE a.user_id = ? AND a.domain IN (${domains.map(() => '?').join(', ')}) AND u.role = 'team_member' AND COALESCE(u.is_active, 1) = 1`,
+      [Number(user.id), ...domains],
     );
-    const granted = rows?.[0]?.level;
-    if (accessAllows(rule.domain, granted, rule.level)) {
-      req.teamAccess = { domain: rule.domain, level: accessAllows(rule.domain, granted, 'manage') ? 'manage' : 'view' };
+    for (const domain of domains) {
+      const granted = (rows ?? []).find((r: any) => r.domain === domain)?.level;
+      if (!accessAllows(domain, granted, rule.level)) continue;
+      req.teamAccess = { domain, level: accessAllows(domain, granted, 'manage') ? 'manage' : 'view' };
       return true;
     }
     throw new ForbiddenException("Vous n'avez pas accès à cette action. Demandez-la au super admin.");

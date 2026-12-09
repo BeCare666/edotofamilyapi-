@@ -62,7 +62,7 @@ const roles: Record<number, string> = { 1: 'super_admin', 2: 'team_member', 10: 
 const order = { id: 5, customer_id: 10, pickup_point_id: 20, otp_code: '123456', order_status: 'order-processing', payment_status: 'payment-success', tracking_number: 'T5' };
 let access: Record<string, string> = {};
 const query = jest.fn(async (sql: string, p: any[] = []): Promise<any> => {
-  if (sql.includes('FROM team_access')) return [access[p[1]] ? [{ level: access[p[1]] }] : [], []];
+  if (sql.includes('FROM team_access')) return [p.slice(1).filter((d) => access[d]).map((d) => ({ domain: d, level: access[d] })), []];
   if (sql.includes('token_version FROM users')) return [[{ id: p[0], role: roles[p[0]], is_active: 1, token_version: 0 }], []];
   if (sql.includes('COUNT(*) as total FROM orders')) return [[{ total: 1 }], []];
   if (sql.includes('FROM orders')) return [[{ ...order }], []];
@@ -122,8 +122,10 @@ describe('Équipe, lot logistique', () => {
 
   it('toute autre route de ces écrans reste au super admin, même avec tous les accès', async () => {
     access = Object.fromEntries(ACCESS_DOMAINS.map((d) => [d, 'manage']));
-    const closed = [DeliveryAdminController, CampaignsAdminController, PickupAdminController].flatMap(routesOf).filter((r) => !OPEN[r]);
-    expect(closed).toEqual(expect.arrayContaining(['PUT admin/delivery/settings', 'POST admin/campaigns', 'DELETE admin/campaigns/:id']));
+    // Campagnes et sponsors : ouverts à l'étape 5, contrôlés dans security.team-content.spec.ts
+    const later = (r: string) => /^(GET|POST|PUT) admin\/(sponsors|campaigns)(\/facets|\/:id)?$/.test(r);
+    const closed = [DeliveryAdminController, CampaignsAdminController, PickupAdminController].flatMap(routesOf).filter((r) => !OPEN[r] && !later(r));
+    expect(closed).toEqual(expect.arrayContaining(['PUT admin/delivery/settings', 'DELETE admin/campaigns/:id', 'GET admin/campaigns/export']));
     closed.push('PUT orders/:id', 'DELETE orders/:id', 'PATCH orders/:id/archive', 'PATCH orders/:id/unarchive', 'GET orders/new', 'POST users/block-user', 'POST users/unblock-user');
     for (const r of closed) expect([r, await status(r)]).toEqual([r, 403]);
   });

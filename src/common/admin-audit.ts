@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { DatabaseService } from '../database/database.services';
 import { SENSITIVE_KEY } from '../auth/step-up';
-import { ACCESS_KEY, AccessRule } from '../auth/access';
+import { ACCESS_KEY, AccessRule, ruleDomains } from '../auth/access';
 import { maskUrl, safeError } from './request-log';
 import { realClientIp } from './client-ip';
 
@@ -53,9 +53,11 @@ export class AdminAuditInterceptor implements NestInterceptor {
     const res = http.getResponse();
     const sensitive = this.reflector.get<boolean>(SENSITIVE_KEY, context.getHandler()) === true;
     // Domaine (migration 035) : seulement sur les routes @Access ; les autres gardent l'écriture d'origine
-    const domain = this.reflector.get<AccessRule>(ACCESS_KEY, context.getHandler())?.domain;
+    const rule = this.reflector.get<AccessRule>(ACCESS_KEY, context.getHandler());
     // Statut connu à la fin de la réponse (réussite ou erreur)
     res.on?.('finish', () => {
+      // Route à plusieurs domaines : celui retenu par AccessGuard pour un membre, sinon le premier
+      const domain = rule ? req.teamAccess?.domain ?? ruleDomains(rule)[0] : undefined;
       const e = auditEntry(req, Number(res.statusCode), sensitive);
       if (!e) return;
       this.db

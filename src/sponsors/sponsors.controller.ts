@@ -22,6 +22,7 @@ import { AdminDecisionDto, SponsorInvitationAcceptDto, SponsorProfileDto, Sponso
 
 const LOGO_UPLOAD = FileInterceptor('logo', { storage: memoryStorage(), limits: { fileSize: FILE_CEILING_BYTES, files: 1 } });
 import { SensitiveAction } from '../auth/step-up';
+import { Access } from '../auth/access';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -201,6 +202,7 @@ export class SponsorSpaceController {
 }
 
 // Admin : invitation des sponsors et validation des demandes d'export
+// Équipe (étape 5) : sponsors et demandes de campagne selon ses accès ; les exports se valident au super admin
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(SUPER_ADMIN)
 @Controller('admin')
@@ -213,17 +215,20 @@ export class SponsorsAdminController {
   ) { }
 
   // ---- Logo et visibilité d'un sponsor, y compris sans compte (01/12/2026)
+  @Access('sponsors', 'manage')
   @Post('sponsors/:id/logo')
   @UseInterceptors(LOGO_UPLOAD)
   uploadLogo(@Param('id', ParseIntPipe) id: number, @UploadedFile() file: Express.Multer.File) {
     return this.logos.setLogo(id, file);
   }
 
+  @Access('sponsors', 'manage')
   @Delete('sponsors/:id/logo')
   removeLogo(@Param('id', ParseIntPipe) id: number) {
     return this.logos.removeLogo(id);
   }
 
+  @Access('sponsors', 'manage')
   @Patch('sponsors/:id/visibility')
   visibility(@Param('id', ParseIntPipe) id: number, @Body() body: SponsorVisibilityDto) {
     return this.logos.setVisibility(id, body?.show_publicly);
@@ -231,38 +236,45 @@ export class SponsorsAdminController {
 
   // ---- Demandes de campagne des sponsors (15/10/2026)
   // ?status=&q=&city=&sponsor=&from=&to=&sort=&page=&limit=
+  @Access('campaigns', 'view')
   @Get('campaign-proposals')
   proposalsList(@Query() query: any) {
     return this.proposals.listForAdmin(query);
   }
 
   // Déclarée avant campaign-proposals/:id
+  @Access('campaigns', 'view')
   @Get('campaign-proposals/facets')
   proposalsFacets() {
     return this.proposals.facetsForAdmin();
   }
 
+  @Access('campaigns', 'view')
   @Get('campaign-proposals/:id')
   proposal(@Param('id', ParseIntPipe) id: number) {
     return this.proposals.oneForAdmin(id);
   }
 
+  @Access('campaigns', 'manage')
   @Post('campaign-proposals/:id/approve')
   approveProposal(@Param('id', ParseIntPipe) id: number, @Req() req: any, @Body() body: AdminDecisionDto) {
     return this.proposals.decide(id, Number(req.user.id), true, body?.note);
   }
 
+  @Access('campaigns', 'manage')
   @Post('campaign-proposals/:id/reject')
   rejectProposal(@Param('id', ParseIntPipe) id: number, @Req() req: any, @Body() body: AdminDecisionDto) {
     return this.proposals.decide(id, Number(req.user.id), false, body?.reason);
   }
 
+  @Access('sponsors', 'manage')
   @Post('sponsors/:id/invite')
   invite(@Param('id', ParseIntPipe) id: number) {
     return this.accounts.invite(id);
   }
 
   // ?status=pending|approved|rejected
+  @Access('sponsors', 'view')
   @Get('sponsor-exports')
   list(@Query('status') status?: string) {
     return this.exportsAdmin.list(status);

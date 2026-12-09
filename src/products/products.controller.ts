@@ -28,6 +28,7 @@ import { GetBestSellingProductsDto } from './dto/get-best-selling-products.dto';
 import { GetProductsByCorridorDto } from './dto/get-products-by-corridor.dto';
 import { Public } from '../auth/public.decorator';
 import { SensitiveAction } from '../auth/step-up';
+import { Access, teamLevel, withTeamAccess } from '../auth/access';
 
 @Controller('products')
 export class ProductsController {
@@ -59,9 +60,11 @@ export class ProductsController {
     );
   }
   // super_admin : toutes les boutiques ; store_owner : ses boutiques (shops.owner_id) ;
-  // staff : la boutique à laquelle il est rattaché (users.shop_id)
+  // staff : la boutique à laquelle il est rattaché (users.shop_id) ;
+  // équipe « Boutique et produits » en « Gérer » (étape 5, 09/12/2026) : toutes les boutiques.
+  // user : withTeamAccess(req), pour lire le niveau vérifié par AccessGuard.
   private async assertCanManageShop(user: any, shopId: number) {
-    if (hasRole(user, SUPER_ADMIN)) return;
+    if (hasRole(user, SUPER_ADMIN) || teamLevel(user, 'shop') === 'manage') return;
     if (!shopId) throw new ForbiddenException('Accès refusé.');
 
     if (hasRole(user, STORE_OWNER)) {
@@ -90,8 +93,7 @@ export class ProductsController {
     await this.assertCanManageShop(user, rows[0].shop_id);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN, STORE_OWNER, STAFF)
+  @Access('shop', 'manage', STORE_OWNER, STAFF)
   @Post()
   async createProduct(@Body() createProductDto: CreateProductDto, @Req() req: any) {
     const { shop_id } = createProductDto;
@@ -111,7 +113,7 @@ export class ProductsController {
     }
 
     const owner_id = shops[0].owner_id;
-    await this.assertCanManageShop(req.user, Number(shop_id));
+    await this.assertCanManageShop(withTeamAccess(req), Number(shop_id));
 
     // Passer owner_id et shop_id au service
     return this.productsService.create({
@@ -122,11 +124,11 @@ export class ProductsController {
   }
 
   // Compteurs des filtres de la liste admin (déclaré avant « :slug »)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN, STORE_OWNER, STAFF)
+  @Access('shop', 'view', STORE_OWNER, STAFF)
   @Get('admin-facets')
   async getAdminFacets(@Query('shop_id') shopId: string | undefined, @Req() req: any) {
-    if (!hasRole(req.user, SUPER_ADMIN)) {
+    // L'équipe (« Voir » suffit) lit toutes les boutiques, comme le super admin
+    if (!hasRole(req.user, SUPER_ADMIN) && !teamLevel(withTeamAccess(req), 'shop')) {
       if (!shopId) throw new ForbiddenException('Accès refusé.');
       await this.assertCanManageShop(req.user, Number(shopId));
     }
@@ -148,14 +150,14 @@ export class ProductsController {
     return this.productsService.getProductBySlug(slug);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN, STORE_OWNER, STAFF)
+  @Access('shop', 'manage', STORE_OWNER, STAFF)
   @Put(':id')
   async update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto, @Req() req: any) {
-    await this.assertCanManageProduct(req.user, +id);
+    const user = withTeamAccess(req);
+    await this.assertCanManageProduct(user, +id);
     // Un non-admin ne peut pas déplacer le produit vers une boutique qui n'est pas la sienne
     if ((updateProductDto as any).shop_id !== undefined) {
-      await this.assertCanManageShop(req.user, Number((updateProductDto as any).shop_id));
+      await this.assertCanManageShop(user, Number((updateProductDto as any).shop_id));
     }
     return this.productsService.update(+id, updateProductDto);
   }

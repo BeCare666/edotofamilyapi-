@@ -7,7 +7,8 @@ import { CampaignsAdminService } from './campaigns-admin.service';
 import { CampaignRequestsService } from './campaign-requests.service';
 import { CampaignInputDto, CreateSponsorDto } from './dto/campaign-body.dto';
 import { SensitiveAction } from '../auth/step-up';
-import { Access } from '../auth/access';
+import { Access, withTeamAccess } from '../auth/access';
+import { hasRole, TEAM_MEMBER } from '../auth/roles.decorator';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -18,18 +19,25 @@ function sendFile(res: Response, file: { filename: string; buffer: Buffer }) {
   res.end(file.buffer);
 }
 
-// Campagnes et sponsors : super_admin uniquement ; demandes de kit : aussi l'équipe qui a l'accès
+// Super admin ; l'équipe selon ses accès : campagnes, sponsors (étape 5), demandes de kit (étape 4).
+// Suppression et exports restent au super admin (rapports/PROPOSITION_ROLES_ADMIN.md).
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(SUPER_ADMIN)
 @Controller('admin')
 export class CampaignsAdminController {
   constructor(private readonly admin: CampaignsAdminService, private readonly requests: CampaignRequestsService) { }
 
+  // Aussi lue par le formulaire de campagne : sans l'accès Sponsors, un membre n'en voit que le nom
+  @Access(['sponsors', 'campaigns'], 'view')
   @Get('sponsors')
-  listSponsors() {
-    return this.admin.listSponsors();
+  async listSponsors(@Req() req: any) {
+    const rows = await this.admin.listSponsors();
+    const user = withTeamAccess(req);
+    if (!hasRole(user, TEAM_MEMBER) || user.teamAccess?.domain === 'sponsors') return rows;
+    return rows.map((s: any) => ({ id: s.id, name: s.name }));
   }
 
+  @Access('sponsors', 'manage')
   @Post('sponsors')
   createSponsor(@Body() body: CreateSponsorDto) {
     return this.admin.createSponsor(body);
@@ -37,12 +45,14 @@ export class CampaignsAdminController {
 
   // ?status=a_venir|en_cours|terminee (sans filtre : toutes)
   // Filtres réels : recherche (titre), ville, sponsor, tri ; « facets » = compteurs
+  @Access('campaigns', 'view')
   @Get('campaigns')
   list(@Query() q: any) {
     return this.admin.list({ status: q.status, page: q.page, limit: q.limit, search: q.search, city: q.city, sponsor: q.sponsor, sort: q.sort });
   }
 
   // Déclarée avant campaigns/:id
+  @Access('campaigns', 'view')
   @Get('campaigns/facets')
   facets() {
     return this.admin.facets();
@@ -80,6 +90,7 @@ export class CampaignsAdminController {
     return this.requests.setProcessed(id, false, req.user.id);
   }
 
+  @Access('campaigns', 'view')
   @Get('campaigns/:id')
   detail(@Param('id', ParseIntPipe) id: number) {
     return this.admin.detail(id);
@@ -91,11 +102,13 @@ export class CampaignsAdminController {
     sendFile(res, await this.admin.exportCampaign(id));
   }
 
+  @Access('campaigns', 'manage')
   @Post('campaigns')
   create(@Body() body: CampaignInputDto) {
     return this.admin.create(body);
   }
 
+  @Access('campaigns', 'manage')
   @Put('campaigns/:id')
   update(@Param('id', ParseIntPipe) id: number, @Body() body: CampaignInputDto) {
     return this.admin.update(id, body);

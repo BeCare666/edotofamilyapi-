@@ -43,7 +43,7 @@ describe('Accès par domaine', () => {
   let access: Record<string, string> = {};
   const roles: Record<number, string> = { 1: 'super_admin', 2: 'team_member', 10: 'customer', 30: 'store_owner' };
   const query = jest.fn(async (sql: string, p: any[] = []): Promise<any> => {
-    if (sql.includes('FROM team_access')) return [access[p[1]] ? [{ level: access[p[1]] }] : [], []];
+    if (sql.includes('FROM team_access')) return [p.slice(1).filter((d) => access[d]).map((d) => ({ domain: d, level: access[d] })), []];
     if (sql.includes('FROM users')) return [[{ id: p[0], role: roles[p[0]], is_active: 1, token_version: 0, totp_enabled_at: null }], []];
     return [{}, []];
   });
@@ -166,11 +166,15 @@ describe('Inventaire', () => {
   // À compléter à chaque lot (étapes 4 à 6) : fichiers dont des routes sont ouvertes à l'équipe
   it('fichiers dont des routes sont ouvertes à l’équipe : liste fermée', () =>
     expect(sources.filter((s) => /^\s*@(Access|MemberAccess)\(/m.test(s.text)).map((s) => s.f).sort()).toEqual([
-      'campaigns-admin.controller.ts', 'delivery.controller.ts', 'orders.controller.ts', 'pickup-admin.controller.ts',
-    ]));
+      'campaigns-admin.controller.ts', 'delivery.controller.ts', 'orders.controller.ts', 'pickup-admin.controller.ts', // étape 4
+      'questions.controller.ts', 'site-appearance.controller.ts', 'site-hero.ts', 'site-info.ts', 'sponsors.controller.ts', // étape 5
+      'products.controller.ts', 'tags.controller.ts', 'uploads.controller.ts', // étape 5, Boutique et produits
+    ].sort()));
 
   it('domaines utilisés par les routes = domaines annoncés ouverts', () => {
-    const used = new Set(sources.flatMap((s) => [...s.text.matchAll(/^\s*@(?:Access|MemberAccess)\('(\w+)'/gm)].map((m) => m[1])));
+    // Un domaine seul ou une liste : @Access('orders', …) ou @Access(['sponsors', 'campaigns'], …)
+    const used = new Set(sources.flatMap((s) =>
+      [...s.text.matchAll(/^\s*@(?:Access|MemberAccess)\((\[[^\]]*\]|'\w+')/gm)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((d) => d[1]))));
     expect([...used].sort()).toEqual([...OPEN_DOMAINS].sort());
   });
 

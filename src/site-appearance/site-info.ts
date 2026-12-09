@@ -1,10 +1,8 @@
-import { BadRequestException, Body, Controller, Get, Injectable, Put, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Injectable, Put, Req } from '@nestjs/common';
 import { IsOptional } from 'class-validator';
 import { IsScalar, StrictDto } from 'src/common/strict-body';
 import { DatabaseService } from '../database/database.services';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles, SUPER_ADMIN } from '../auth/roles.decorator';
+import { Access } from '../auth/access';
 import { Public } from '../auth/public.decorator';
 
 /**
@@ -133,8 +131,7 @@ export class SiteInfoController {
     return this.service.get();
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(SUPER_ADMIN)
+  @Access('appearance', 'manage') // étape 5 : aussi l'équipe « Apparence du site »
   @Put('admin/site-info')
   update(@Body() body: SiteInfoDto, @Req() req: any) {
     return this.service.update(body, Number(req.user?.id));

@@ -15,12 +15,14 @@ import { GetTagsDto, TagPaginator } from './dto/get-tags.dto';
 import { SuperAdminOnly } from '../auth/super-admin-only.decorator';
 import { Public } from '../auth/public.decorator';
 import { SensitiveAction } from '../auth/step-up';
+import { Access } from '../auth/access';
 
 @Controller('tags')
 export class TagsController {
   constructor(private readonly tagsService: TagsService) {}
 
-  @SuperAdminOnly()
+  // Création et modification : aussi l'équipe « Boutique et produits » en « Gérer » (étape 5) ; suppression : super admin
+  @Access('shop', 'manage')
   @Post()
   create(@Body() createTagDto: CreateTagDto) {
     return this.tagsService.create(createTagDto);
@@ -38,7 +40,7 @@ export class TagsController {
     return this.tagsService.findOne(param, language);
   }
 
-  @SuperAdminOnly()
+  @Access('shop', 'manage')
   @Put(':id')
   update(@Param('id') id: string, @Body() updateTagDto: UpdateTagDto) {
     return this.tagsService.update(+id, updateTagDto);
