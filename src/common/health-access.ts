@@ -4,7 +4,7 @@
  */
 export type HealthAccess = {
   actorUserId: number;
-  actorRole: 'doctor' | 'health_center' | 'super_admin';
+  actorRole: 'doctor' | 'health_center' | 'super_admin' | 'team_member'; // team_member : équipe, domaine santé (étape 6)
   patientUserId: number | null;
   resource: 'tc_appointment' | 'tc_referral' | 'contraception_request';
   resourceId: number;

@@ -33,12 +33,13 @@ export type AccessLevel = 'view' | 'manage';
 const VIEW_ONLY_DOMAINS: readonly AccessDomain[] = ['finances'];
 
 /**
- * Domaines dont les routes sont ouvertes à l'équipe, complétés à chaque lot (étapes 4 à 6). Un accès accordé sur un
+ * Domaines dont les routes sont ouvertes à l'équipe, complétés à chaque lot (étapes 4 à 6, tous ouverts). Un accès accordé sur un
  * domaine pas encore ouvert est gardé, mais n'apparaît ni dans le menu ni dans les notifications du membre.
  */
 export const OPEN_DOMAINS: readonly AccessDomain[] = [
   'orders', 'kit_requests', 'pickup_points', // étape 4 (08/12/2026)
   'campaigns', 'sponsors', 'reviews', 'appearance', 'shop', // étape 5 (09/12/2026)
+  'finances', 'customers', 'teleconsultation', 'contraception', // étape 6 (09/12/2026)
 ];
 
 export const maxLevel = (domain: AccessDomain): AccessLevel => (VIEW_ONLY_DOMAINS.includes(domain) ? 'view' : 'manage');

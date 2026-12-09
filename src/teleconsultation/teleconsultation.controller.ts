@@ -4,6 +4,7 @@ import * as QRCode from 'qrcode';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { CUSTOMER, DOCTOR, HEALTH_CENTER, Roles, SUPER_ADMIN } from '../auth/roles.decorator';
+import { Access } from '../auth/access';
 import { allowAttempt } from '../sponsors/sponsor-rules';
 import { TeleconsultationService } from './teleconsultation.service';
 import { TcAdminService } from './tc-admin.service';
@@ -204,18 +205,20 @@ export class TcCenterController {
   }
 }
 
-// Super admin
+// Super admin ; équipe (étape 6, 09/12/2026) : domaine Téléconsultation (santé), « Voir » ou « Gérer »
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(SUPER_ADMIN)
 @Controller('admin/teleconsultation')
 export class TcAdminController {
   constructor(private readonly admin: TcAdminService, private readonly tc: TeleconsultationService) {}
 
+  @Access('teleconsultation', 'view')
   @Get('summary')
   summary() {
     return this.admin.summary();
   }
 
+  @Access('teleconsultation', 'view')
   @Get('doctors')
   async doctors() {
     // Le médecin E.doto family existe toujours (créé s'il manque)
@@ -223,82 +226,98 @@ export class TcAdminController {
     return this.admin.doctors();
   }
 
+  @Access('teleconsultation', 'manage')
   @Post('doctors')
   createDoctor(@Body() body: TcDoctorDto) {
     return this.admin.createDoctor(body);
   }
 
+  @Access('teleconsultation', 'manage')
   @Put('doctors/:id')
   updateDoctor(@Param('id', ParseIntPipe) id: number, @Body() body: TcDoctorDto) {
     return this.admin.updateDoctor(id, body);
   }
 
+  @Access('teleconsultation', 'manage')
   @Patch('doctors/:id/active')
   doctorActive(@Param('id', ParseIntPipe) id: number, @Body() body: TcActiveDto) {
     return this.admin.setDoctorActive(id, Boolean(body?.active));
   }
 
+  @Access('teleconsultation', 'manage')
   @Post('doctors/:id/invite')
   inviteDoctor(@Param('id', ParseIntPipe) id: number) {
     return this.tc.invite('doctor', id);
   }
 
   // Heures disponibles d'un médecin, saisies par le super admin (20/10/2026)
+  @Access('teleconsultation', 'view')
   @Get('doctors/:id/schedule')
   doctorSchedule(@Param('id', ParseIntPipe) id: number) {
     return this.tc.adminSchedule(id);
   }
 
+  @Access('teleconsultation', 'manage')
   @Put('doctors/:id/schedule')
   saveDoctorSchedule(@Param('id', ParseIntPipe) id: number, @Body() body: TcScheduleDto) {
     return this.tc.adminSaveSchedule(id, body);
   }
 
+  @Access('teleconsultation', 'view')
   @Get('centers')
   centers() {
     return this.admin.centers();
   }
 
+  @Access('teleconsultation', 'manage')
   @Post('centers')
   createCenter(@Body() body: TcCenterDto) {
     return this.admin.createCenter(body);
   }
 
+  @Access('teleconsultation', 'manage')
   @Put('centers/:id')
   updateCenter(@Param('id', ParseIntPipe) id: number, @Body() body: TcCenterDto) {
     return this.admin.updateCenter(id, body);
   }
 
+  @Access('teleconsultation', 'manage')
   @Patch('centers/:id/active')
   centerActive(@Param('id', ParseIntPipe) id: number, @Body() body: TcActiveDto) {
     return this.admin.setCenterActive(id, Boolean(body?.active));
   }
 
+  @Access('teleconsultation', 'manage')
   @Post('centers/:id/invite')
   inviteCenter(@Param('id', ParseIntPipe) id: number) {
     return this.tc.invite('center', id);
   }
 
+  @Access('teleconsultation', 'view')
   @Get('appointments')
   appointments(@Query() q: any) {
     return this.admin.appointments(q);
   }
 
+  @Access('teleconsultation', 'view')
   @Get('appointments/facets')
   appointmentFacets(@Query() q: any) {
     return this.admin.appointmentFacets(q);
   }
 
+  @Access('teleconsultation', 'manage')
   @Post('appointments/:id/cancel')
   cancelAppointment(@Param('id', ParseIntPipe) id: number, @Body() body: TcReasonDto) {
     return this.admin.cancelAppointment(id, body);
   }
 
+  @Access('teleconsultation', 'view')
   @Get('referrals')
   referrals(@Query() q: any) {
     return this.admin.referrals(q);
   }
 
+  @Access('teleconsultation', 'view')
   @Get('referrals/facets')
   referralFacets() {
     return this.admin.referralFacets();

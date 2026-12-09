@@ -163,12 +163,14 @@ describe('Inventaire', () => {
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(path.join(dir, f.name)) : [path.join(dir, f.name)]));
   const sources = files(__dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')).map((f) => ({ f: path.basename(f), text: fs.readFileSync(f, 'utf8') }));
 
-  // À compléter à chaque lot (étapes 4 à 6) : fichiers dont des routes sont ouvertes à l'équipe
+  // Complétée à chaque lot (étapes 4 à 6) : fichiers dont des routes sont ouvertes à l'équipe
   it('fichiers dont des routes sont ouvertes à l’équipe : liste fermée', () =>
     expect(sources.filter((s) => /^\s*@(Access|MemberAccess)\(/m.test(s.text)).map((s) => s.f).sort()).toEqual([
       'campaigns-admin.controller.ts', 'delivery.controller.ts', 'orders.controller.ts', 'pickup-admin.controller.ts', // étape 4
       'questions.controller.ts', 'site-appearance.controller.ts', 'site-hero.ts', 'site-info.ts', 'sponsors.controller.ts', // étape 5
       'products.controller.ts', 'tags.controller.ts', 'uploads.controller.ts', // étape 5, Boutique et produits
+      'commissions.controller.ts', 'withdrawals.ts', 'transactions.ts', 'customers-admin.controller.ts', // étape 6
+      'teleconsultation.controller.ts', 'contraception.controller.ts', // étape 6, santé
     ].sort()));
 
   it('domaines utilisés par les routes = domaines annoncés ouverts', () => {

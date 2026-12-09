@@ -7,6 +7,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { ActivePickupGuard } from '../auth/active-pickup.guard';
 import { Roles, SUPER_ADMIN, SUPER_PICKUPPOINT } from '../auth/roles.decorator';
 import { SensitiveAction } from '../auth/step-up';
+import { Access } from '../auth/access';
 import { PAYOUT_METHODS, parsePayout, pointMoney, requestRow } from './payouts';
 
 /**
@@ -199,7 +200,8 @@ export class PickupWithdrawalsController {
 export class AdminWithdrawalsController {
   constructor(private readonly service: WithdrawalsService) {}
 
-  // ?status=pending|paid|rejected|cancelled
+  // ?status=pending|paid|rejected|cancelled ; équipe (étape 6) : finances en « Voir », payer et refuser restent au super admin
+  @Access('finances', 'view')
   @Get()
   list(@Query() query: any) {
     return this.service.list(query);

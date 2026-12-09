@@ -361,10 +361,10 @@ export class ContraceptionService {
     };
   }
 
-  async adminRequest(id: number, adminId: number, ip: string | null = null) {
+  async adminRequest(id: number, adminId: number, ip: string | null = null, actorRole: 'super_admin' | 'team_member' = 'super_admin') {
     const [r] = await this.requestRows('r.id = ?', [id]);
     if (!r) throw new NotFoundException('Demande introuvable.');
-    await logHealthAccess(this.pool, { actorUserId: adminId, actorRole: 'super_admin', patientUserId: Number(r.user_id), resource: 'contraception_request', resourceId: id, ip });
+    await logHealthAccess(this.pool, { actorUserId: adminId, actorRole, patientUserId: Number(r.user_id), resource: 'contraception_request', resourceId: id, ip });
     const [follow]: any = await this.pool.query(
       `SELECT id, request_id, author_role, content, ${iso('created_at')} FROM contraception_followups WHERE request_id = ? ORDER BY created_at DESC`,
       [id],

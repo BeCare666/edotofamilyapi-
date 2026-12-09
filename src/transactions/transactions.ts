@@ -4,6 +4,7 @@ import { DatabaseService } from '../database/database.services';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles, SUPER_ADMIN } from '../auth/roles.decorator';
+import { Access } from '../auth/access';
 import { PAYOUT_METHODS } from '../commissions/payouts';
 
 /**
@@ -153,7 +154,8 @@ export class TransactionsService {
 export class TransactionsController {
   constructor(private readonly service: TransactionsService) {}
 
-  // ?kind=payment|attempt|payout|all&from=AAAA-MM-JJ&to=AAAA-MM-JJ&q&page&limit
+  // ?kind=payment|attempt|payout|all&from=AAAA-MM-JJ&to=AAAA-MM-JJ&q&page&limit ; équipe (étape 6) : finances en « Voir »
+  @Access('finances', 'view')
   @Get()
   list(@Query() query: any) {
     return this.service.list(query);
