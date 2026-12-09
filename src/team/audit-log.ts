@@ -12,13 +12,13 @@ import { DOMAIN_LABEL } from './team-rules';
  */
 
 const ACTION: Record<string, string> = { POST: 'Création ou action', PUT: 'Modification', PATCH: 'Modification', DELETE: 'Suppression', GET: 'Export' };
-const day = (s: any) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
+export const day = (s: any) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
 // Jour au Bénin (UTC+1) vers sa première seconde en UTC
-const beninDayUtc = (s: string, add = 0) => {
+export const beninDayUtc = (s: string, add = 0) => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + add) - 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
 };
-const iso = (d: any) => (d ? new Date(d).toISOString() : null);
+export const iso = (d: any) => (d ? new Date(d).toISOString() : null);
 
 export type AuditQuery = { actor?: string; domain?: string; date_from?: string; date_to?: string; page?: string; limit?: string };
 
